@@ -437,7 +437,10 @@ public class PetService extends Service {
             updateIslandWindow();
         }
         islandVisible = showIsland && islandShowing;
-        systemIslandVisible = showIsland && systemIsland && !islandShowing && SystemIsland.notifications(this);
+        // In explicit system mode, keep the quote in the service notification even when
+        // the device needs an overlay to draw the top capsule.
+        systemIslandVisible = showIsland && systemIsland && (!islandShowing || "system".equals(islandMode))
+            && SystemIsland.notifications(this);
         islandOemRoute = systemIsland && !islandFallback && oemEligible && (!promotionEligible || usingOemRoute);
         root.setVisibility(petVisible ? View.VISIBLE : View.INVISIBLE);
         island.setVisibility(islandVisible ? View.VISIBLE : View.INVISIBLE);

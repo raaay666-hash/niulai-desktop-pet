@@ -6,7 +6,8 @@ import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 const project=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const root=path.resolve(project,'..'),web=path.join(project,'build/web');
-const output=path.join(root,'outputs/android/compat-1.3.2/features');await fs.mkdir(output,{recursive:true});
+const { version } = JSON.parse(await fs.readFile(path.join(project, 'package.json'), 'utf8'));
+const output=path.join(root,'outputs/android/compat-'+version+'/features');await fs.mkdir(output,{recursive:true});
 const server=http.createServer(async(req,res)=>{const name=new URL(req.url,'http://localhost').pathname,file=path.resolve(web,'.'+(name==='/'?'/index.html':name));if(!file.startsWith(web+path.sep)){res.writeHead(403).end();return;}try{res.setHeader('Content-Type',({'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.wav':'audio/wav'})[path.extname(file)]||'application/octet-stream');res.end(await fs.readFile(file));}catch{res.writeHead(404).end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({channel:'msedge',headless:true});
@@ -16,7 +17,10 @@ const pass=name=>{checks.push({name,passed:true});console.log('PASS '+name);};
 await page.addInitScript(()=>{
   Promise.prototype.finally = undefined;
   Object.fromEntries = undefined;
-  if (!localStorage.getItem('niulai:android:v1')) localStorage.setItem('niulai:android:v1', JSON.stringify({interval:30}));
+  if (!localStorage.getItem('niulai:android:v1')) {
+    // Keep the mascot scene visible regardless of the current market session.
+    localStorage.setItem('niulai:android:v1', JSON.stringify({ interval: 30, smartScene: false }));
+  }
   window.__qaDark = false;
   window.__qaFeatures = [];
   window.__qaIslandActions = [];
@@ -29,6 +33,7 @@ await page.addInitScript(()=>{
     return drawImage.call(this, image, ...args);
   };
   window.NiulaiNative = {
+    testUpdateNotification(){ window.__niulaiNotificationTest('UPDATES', '版本更新测试通知已出现在通知栏。'); },
     systemDark(){return window.__qaDark;}, appearance(){}, configurePet(){}, publishQuote(){},
     petStatus(){return 'ready';}, haptic(){},
     setOverlayEnabled(feature,enabled){
@@ -71,6 +76,15 @@ try{
     assert.equal(await page.locator('[data-settings-panel]:visible').count(), 1);
   }
   pass('settings categories switch independently and pause the obscured bull');
+  await page.locator('[data-settings=general]').click();
+  await page.evaluate(() => window.__niulaiUpdate({ enabled:true, permission:false }));
+  assert.match(await page.locator('#update-alert-state').textContent(), /已关闭更新通知/);
+  await page.evaluate(() => window.__niulaiUpdate({ enabled:true, permission:true }));
+  await page.locator('#update-test').click();
+  assert.match(await page.locator('#update-test-result').textContent(), /已出现在通知栏/);
+  assert(await page.locator('#update-banner').isHidden());
+  await page.locator('[data-settings=island]').click();
+  pass('update notification test displays its own result without showing a release banner');
   assert(await page.locator('#preview-island').isDisabled());
   await page.locator('#islandEnabled').check();
   assert.equal(await page.locator('#islandEnabled').isChecked(),true);
@@ -125,6 +139,16 @@ try{
 
   await page.locator('#islandContent').selectOption('market');
   await page.locator('#islandMode').selectOption('system');
+  await islandStatus({sdk:35, supported:false, systemActive:true, floating:false, overlayPermission:false, posted:true});
+  assert.match(await page.locator('#island-system-status').textContent(), /通知栏已显示行情/);
+  assert(await page.locator('#island-notification-settings').isVisible());
+  assert(await page.locator('#preview-island').isEnabled());
+  assert.match(await page.locator('#preview-island').textContent(), /通知栏行情/);
+  await islandStatus({posted:false, notifications:false});
+  assert.match(await page.locator('#island-system-status').textContent(), /行情通知权限未开启/);
+  assert(await page.locator('#preview-island').isDisabled());
+  await islandStatus({notifications:true, overlayPermission:true});
+  pass('ordinary quote notifications can be previewed and their permission checked on Android 15');
   await islandStatus({sdk:36, supported:true, promotionAllowed:true, systemActive:true, floating:false, promoted:true});
   assert.match(await page.locator('#island-system-status').textContent(), /系统已提升/);
   assert.match(await page.locator('#preview-island').textContent(), /系统实时通知/);

@@ -123,8 +123,10 @@ try {
   await page.waitForFunction(() => document.querySelector('.market-chart-basis').textContent.startsWith('不复权'));
   await chart.locator('[data-period=minute]').tap();
   await chart.locator('.market-chart-stats').getByText('分时量').waitFor();
-  await chart.locator('canvas').tap({ position: { x: 12, y: 55 } });
-  assert.match(await chart.locator('.market-chart-stats').textContent(), /09:3[0-9]/);
+  const priceChart = chart.locator('canvas[role="img"]');
+  await priceChart.tap({ position: { x: 12, y: 55 } });
+  const selectedMinute = await chart.locator('.market-chart-stats').textContent();
+  assert.match(selectedMinute, /时间09:40价格173\.5047/);
   await page.locator('#app-content').evaluate(scroller => { scroller.scrollTop = 0; });
   await page.screenshot({ path: path.join(output, '手机-盯盘.png') });
   pass('390dp chart periods, unadjusted history and touch crosshair with old WebView compatibility features disabled');

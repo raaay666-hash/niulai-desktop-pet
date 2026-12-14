@@ -66,7 +66,7 @@
               <summary>通知与翻译</summary>
               <label><span>自动翻译外语标题</span><input class="market-news-translate" type="checkbox" role="switch"></label>
               <label><span>关注股票的系统通知</span><input class="market-news-notify" type="checkbox" role="switch"></label>
-              <p class="footnote">在牛来前台查看时检查新消息。开启后从下一条新消息开始提醒。</p>
+              <p class="footnote">先关注股票，再开启提醒。牛来打开时会检查新消息，退到后台后由 Android 定期检查，省电模式可能延后提醒。</p>
               <div class="market-news-actions"><button type="button" class="market-news-permissions text-button">系统通知权限</button><button type="button" class="market-news-test text-button">测试通知</button></div>
               <div class="market-news-followed" aria-label="已关注新闻的股票"></div>
               <p class="market-news-notify-status footnote" role="status"></p>
@@ -186,8 +186,10 @@
     <div class="setting-row"><label for="smartScene">首页跟随常规交易时段</label><input id="smartScene" type="checkbox" role="switch"></div>
       <p class="eyebrow">使用模式</p><div class="quick-stocks"><button data-preset="office">静音</button><button data-preset="commute">通勤</button><button data-preset="home">标准</button><button data-preset="battery">省电</button></div>
       <h3>版本更新</h3><div class="setting-row"><label for="update-notifications">系统更新提醒</label><input id="update-notifications" type="checkbox" role="switch" checked></div>
-      <p id="update-status" class="subtext" role="status">当前版本 1.6.5</p><p class="subtext">有新版本时提醒一次。</p>
-      <div class="quick-stocks"><button id="check-update">检查更新</button><button id="update-permission">系统通知设置</button><button id="update-history">更新记录</button></div>
+      <p id="update-status" class="subtext" role="status">当前版本 1.6.7</p>
+      <p id="update-alert-state" class="subtext">每个更高的正式版本提醒一次。</p>
+      <div class="quick-stocks"><button id="check-update">检查更新</button><button id="update-history">更新记录</button><button id="update-permission">系统通知设置</button><button id="update-test">测试更新通知</button></div>
+      <p id="update-test-result" class="subtext" role="status" hidden></p>
   </section>
   <div class="about" id="about-settings" data-settings-panel="about" role="tabpanel" aria-labelledby="settings-tab-about" hidden><strong id="about-version">牛来盯盘 Android · 1.6.5</strong><button id="about-feedback" class="text-button full">问题与建议</button><p>行情来自新浪 / 腾讯公开接口，可能延迟或中断。常规时段按周历估算，节假日和临时休市以交易所公告为准。</p><p>灵动岛可使用系统实时通知或顶部悬浮窗。在设置中选择显示方式。悬浮窗和桌宠需要悬浮窗权限，锁屏与熄屏时暂停。</p><p>自选、持仓和木鱼计数保存在本机。搜索词与股票代码发送给行情提供方，成本、股数和计数保存在本机。</p></div>
 </dialog>

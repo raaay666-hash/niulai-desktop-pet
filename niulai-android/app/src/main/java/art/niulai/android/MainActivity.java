@@ -108,6 +108,8 @@ public class MainActivity extends Activity {
     }
 
     private void refreshNotificationState() {
+        UpdateJobService.sync(this);
+        NewsJobService.schedule(this, NewsAlerts.subscribed(AppState.load(this)));
         updates.refreshNotification();
         publishUpdate();
         notifyIslandState();
@@ -118,7 +120,8 @@ public class MainActivity extends Activity {
     private int background=0xfff1f2ec;
     private final Handler main=new Handler(Looper.getMainLooper());
     private boolean pendingPet = false;
-    private boolean requestingNotifications, launchPetAfterPermission, testNewsAfterPermission;
+    private boolean requestingNotifications, launchPetAfterPermission;
+    private AlertChannel pendingNotificationTest;
     private String requestedFeature = "pet";
     private final BroadcastReceiver petChanged = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -158,7 +161,10 @@ public class MainActivity extends Activity {
             requestedFeature = saved.getString("feature", "pet");
             requestingNotifications = saved.getBoolean("requestingNotifications");
             launchPetAfterPermission = saved.getBoolean("launchPetAfterPermission");
-            testNewsAfterPermission = saved.getBoolean("testNewsAfterPermission");
+            String test = saved.getString("notificationTest", "");
+            for (AlertChannel channel : AlertChannel.values()) {
+                if (channel.name().equals(test)) pendingNotificationTest = channel;
+            }
         }
         try{
             if(coverMode() || !PetConfig.prefs(this).getBoolean("force_native",false)){
@@ -267,6 +273,11 @@ public class MainActivity extends Activity {
             launchPetAfterPermission = true;
             return;
         }
+        if (systemIsland && !SystemIsland.notifications(this) && !AndroidCompat.overlays(this)) {
+            Toast.makeText(this, "请先允许系统灵动岛通知，再开启灵动岛", Toast.LENGTH_LONG).show();
+            openIslandNotificationSettings();
+            return;
+        }
         launchPet();
     }
     private void launchPet() {
@@ -312,13 +323,10 @@ public class MainActivity extends Activity {
             else {
                 AppState.feature(this, requestedFeature.equals("island") ? "islandEnabled" : "petEnabled", false);
                 notifyPetState();
+                if (systemIsland) Toast.makeText(this, "请先允许系统灵动岛通知，再开启灵动岛", Toast.LENGTH_LONG).show();
             }
         }
-        if (testNewsAfterPermission) {
-            testNewsAfterPermission = false;
-            if (AlertChannel.NEWS.enabled(this)) sendNewsTest();
-            else Toast.makeText(this, "请在通知设置中允许新闻通知", Toast.LENGTH_SHORT).show();
-        }
+        finishNotificationTest();
         if (PetService.running) sendBroadcast(new Intent(PetService.APP_VISIBLE).setPackage(getPackageName()));
         refreshNotificationState();
     }
@@ -333,12 +341,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void updatePermission(){runOnUiThread(()->MainActivity.this.updatePermission());}
         @JavascriptInterface public boolean newsPermission(){return AlertChannel.NEWS.enabled(MainActivity.this);}
         @JavascriptInterface public void newsSettings(){runOnUiThread(()->requestAlertSettings(AlertChannel.NEWS));}
-        @JavascriptInterface public void testNewsNotification(){runOnUiThread(()->{
-            if (AlertChannel.NEWS.enabled(MainActivity.this)) sendNewsTest();
-            else if (requestNotificationPermission(false)) testNewsAfterPermission = true;
-            else openNotificationSettings(AlertChannel.NEWS);
-        });}
-        @JavascriptInterface public boolean showStockNews(String code, String title, String text){return postNews(code,title,text);}
+        @JavascriptInterface public void testNewsNotification(){runOnUiThread(() -> testNotification(AlertChannel.NEWS));}
+        @JavascriptInterface public void testUpdateNotification(){runOnUiThread(() -> testNotification(AlertChannel.UPDATES));}
+        @JavascriptInterface public boolean showStockNews(String code, String title, String text){return NewsAlerts.post(MainActivity.this,code,title,text);}
+        @JavascriptInterface public String newsCursor(String code){return NewsAlerts.current(MainActivity.this,code);}
+        @JavascriptInterface public boolean acceptNewsBatch(String code,String previous,String next,String title,String body){
+            return NewsAlerts.accept(MainActivity.this,code,previous,next,title,body);
+        }
         @JavascriptInterface public String newsTarget(){ return consumeNewsTarget(); }
         @JavascriptInterface public boolean openNewsArticle(String value){
             if(value==null||value.length()>4000)return false;
@@ -399,24 +408,39 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String deviceInfo() { try { JSONObject o=new JSONObject(); o.put("brand",Build.MANUFACTURER); o.put("model",Build.MODEL); o.put("sdk",Build.VERSION.SDK_INT);o.put("android",Build.VERSION.RELEASE); o.put("overlay",Settings.canDrawOverlays(MainActivity.this)); return o.toString(); }catch(Exception e){return "{}";} }
         @JavascriptInterface public void supportSettings(String kind) {runOnUiThread(()->supportSettingsNative(kind));}
     }
-    private void sendNewsTest() {
-        boolean sent = postNews("", "牛来盯盘 · 新闻通知", "关注的股票出现新消息时会在这里提醒。");
-        Toast.makeText(this, sent ? "已发送测试通知" : "请在通知设置中允许新闻通知", Toast.LENGTH_SHORT).show();
+    private void testNotification(AlertChannel channel) {
+        pendingNotificationTest = channel;
+        if (channel.enabled(this)) finishNotificationTest();
+        else requestAlertSettings(channel);
     }
-    private boolean postNews(String code, String title, String text){
-        if(code==null||!code.isEmpty()&&!NativeMarket.valid(code)||title==null||text==null||!AlertChannel.NEWS.enabled(this))return false;
-        NotificationManager manager=getSystemService(NotificationManager.class);
-        NotificationChannel channel = AlertChannel.NEWS.get(this);
-        if (channel == null) return false;
-        Intent target=new Intent(this,MainActivity.class).putExtra("news_stock",code).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        int id=0x4e000000 | (code.hashCode()&0xffffff);
-        PendingIntent content=PendingIntent.getActivity(this,id,target,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        String headline=text.substring(0,Math.min(320,text.length()));
-        int icon=getResources().getIdentifier("pet_notification","drawable",getPackageName());
-        Notification notification=new Notification.Builder(this,channel.getId()).setSmallIcon(icon)
-            .setContentTitle(title.substring(0,Math.min(100,title.length()))).setContentText(headline)
-            .setStyle(new Notification.BigTextStyle().bigText(headline)).setContentIntent(content).setAutoCancel(true).build();
-        try {manager.notify(id,notification);return true;} catch(SecurityException error){return false;}
+    private void finishNotificationTest() {
+        if (pendingNotificationTest == null || requestingNotifications) return;
+        AlertChannel channel = pendingNotificationTest;
+        pendingNotificationTest = null;
+        boolean news = channel == AlertChannel.NEWS;
+        String name = news ? "新闻" : "版本更新";
+        if (!channel.enabled(this)) {
+            showTestResult(channel, AlertChannel.appEnabled(this)
+                ? "请在系统通知设置中允许“" + name + "”通知。" : "请先允许牛来发送通知。");
+            return;
+        }
+        boolean sent = news ? NewsAlerts.post(this, "", "牛来盯盘 · 新闻通知", "关注的股票出现新消息时会在这里提醒。")
+            : updates.testNotification();
+        if (!sent) {
+            showTestResult(channel, name + "测试通知发送失败，请检查系统通知设置。");
+            return;
+        }
+        // Android queues notify() asynchronously. Confirm the item reached the notification shade.
+        main.postDelayed(() -> {
+            boolean active = channel.hasActiveTest(this);
+            showTestResult(channel, active ? name + "测试通知已出现在通知栏。"
+                : "未在通知栏查到" + name + "测试通知。若未手动清除，请检查系统通知设置。");
+        }, 800);
+    }
+    private void showTestResult(AlertChannel channel, String message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        js("window.__niulaiNotificationTest && window.__niulaiNotificationTest("
+            + JSONObject.quote(channel.name()) + "," + JSONObject.quote(message) + ")");
     }
     void goHomeNative(){
         try { startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
@@ -453,6 +477,7 @@ public class MainActivity extends Activity {
         if (updates != null) {
             updates.check(false);
             refreshNotificationState();
+            finishNotificationTest();
         }
         JSONObject resumeState = AppState.load(this);
         PetService.appVisible = true;
@@ -509,7 +534,7 @@ public class MainActivity extends Activity {
         out.putString("feature", requestedFeature);
         out.putBoolean("requestingNotifications", requestingNotifications);
         out.putBoolean("launchPetAfterPermission", launchPetAfterPermission);
-        out.putBoolean("testNewsAfterPermission", testNewsAfterPermission);
+        if (pendingNotificationTest != null) out.putString("notificationTest", pendingNotificationTest.name());
         super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy(){if(countedVisible){countedVisible=false;visibleActivities=Math.max(0,visibleActivities-1);PetService.appVisible=visibleActivities>0;}main.removeCallbacksAndMessages(null);if(foldFeatures!=null)foldFeatures.close();if(updates!=null)updates.close();if(feedback!=null)feedback.close();if(receiverRegistered)unregisterReceiver(petChanged);if(panel!=null)panel.close();if(gateway!=null)gateway.close();if(web!=null){web.removeJavascriptInterface("NiulaiNative");web.destroy();web=null;}super.onDestroy();}

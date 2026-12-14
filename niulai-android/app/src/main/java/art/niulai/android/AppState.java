@@ -28,5 +28,26 @@ final class AppState {
         if(stock(state,code)==null)return false;
         try{state.put("selected",code);save(c,state.toString());return true;}catch(JSONException ignored){return false;}
     }
-    static synchronized void save(Context c,String raw){try{JSONObject cleaned=clean(raw);PetConfig.prefs(c).edit().putString("app_state",cleaned.toString()).apply();PetConfig.pruneHistory(c,cleaned);}catch(Exception ignored){}}
+    static synchronized void save(Context c,String raw){
+        try {
+            JSONObject previous = load(c), cleaned = clean(raw);
+            NewsAlerts.reconcile(previous, cleaned);
+            PetConfig.prefs(c).edit().putString("app_state",cleaned.toString()).apply();
+            PetConfig.pruneHistory(c,cleaned);
+            if (NewsAlerts.subscribed(previous) != NewsAlerts.subscribed(cleaned)) {
+                NewsJobService.schedule(c, NewsAlerts.subscribed(cleaned));
+            }
+        } catch (JSONException ignored) {}
+    }
+    static synchronized void restoreNewsJob(Context c) {
+        JSONObject state = load(c);
+        boolean enabled = NewsAlerts.subscribed(state);
+        if (enabled) {
+            try {
+                NewsAlerts.reconcile(state, state);
+                PetConfig.prefs(c).edit().putString("app_state", state.toString()).apply();
+            } catch (JSONException error) { return; }
+        }
+        NewsJobService.schedule(c, enabled);
+    }
 }

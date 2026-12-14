@@ -8,15 +8,31 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 
 enum AlertChannel {
-    NEWS("stock_news", "关注股票的新闻"),
-    UPDATES("updates", "版本更新");
+    NEWS("stock_news", "关注股票的新闻", 0x4e000000),
+    UPDATES("updates", "版本更新", 1601);
 
     private final String previousId;
     private final String name;
+    final int testId;
 
-    AlertChannel(String previousId, String name) {
+    AlertChannel(String previousId, String name, int testId) {
         this.previousId = previousId;
         this.name = name;
+        this.testId = testId;
+    }
+
+    boolean hasActiveTest(Context context) {
+        try {
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            NotificationChannel channel = get(context);
+            if (channel == null) return false;
+            for (android.service.notification.StatusBarNotification item : manager.getActiveNotifications()) {
+                if (item.getId() == testId && channel.getId().equals(item.getNotification().getChannelId())) return true;
+            }
+        } catch (RuntimeException error) {
+            android.util.Log.w("NiulaiAlerts", "Cannot read active test notifications", error);
+        }
+        return false;
     }
 
     static boolean hasPermission(Context context) {

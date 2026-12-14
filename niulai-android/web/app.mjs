@@ -18,7 +18,7 @@ const appContent = $('app-content');
 const nativeCover = location.hash === '#cover';
 const openFeedback = createFeedbackForm({
   submit: value => request('feedback', JSON.stringify(value)),
-  context: () => (JSON.parse(window.NiulaiNative?.updateStatus?.() || '{}').current || '1.6.5') + ' · Android',
+  context: () => (JSON.parse(window.NiulaiNative?.updateStatus?.() || '{}').current || '1.6.7') + ' · Android',
   open: () => {
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
     $('feedback-dialog').showModal();
@@ -28,7 +28,7 @@ const openFeedback = createFeedbackForm({
 $('feedback-open').onclick = openFeedback;
 $('about-feedback').onclick = openFeedback;
 window.__niulaiUpdate = value => {
-  const version = value.current || '1.6.5';
+  const version = value.current || '1.6.7';
   const aboutVersion = $('about-version');
   if (aboutVersion) aboutVersion.textContent = '牛来盯盘 Android · ' + version;
   $('update-banner').hidden = !value.available;
@@ -38,6 +38,19 @@ window.__niulaiUpdate = value => {
   $('check-update').disabled = Boolean(value.checking);
   $('update-notifications').checked = value.enabled !== false;
   $('update-permission').textContent = value.permission ? '系统通知设置' : '开启系统通知';
+  $('update-alert-state').textContent = value.enabled === false ? '已关闭自动更新提醒。'
+    : value.permission === false ? '系统已关闭更新通知，开启权限后可接收提醒。'
+    : '每个更高的正式版本提醒一次。后台检查时间由 Android 安排。';
+};
+window.__niulaiNotificationTest = (channel, message) => {
+  const result = channel === 'NEWS' ? document.querySelector('.market-news-notify-status') : $('update-test-result');
+  result.hidden = false;
+  result.textContent = message;
+};
+$('update-test').onclick = () => {
+  if (!window.NiulaiNative?.testUpdateNotification) return toast('请在安卓安装版中测试更新通知');
+  $('update-test-result').hidden = true;
+  window.NiulaiNative.testUpdateNotification();
 };
 $('check-update').onclick = () => { if (window.NiulaiNative?.checkUpdates) window.NiulaiNative.checkUpdates(); else toast('请在安装版中检查更新'); };
 $('update-notifications').onchange = () => window.NiulaiNative?.updateNotifications?.($('update-notifications').checked);
@@ -811,26 +824,30 @@ function paintIslandStatus() {
   const xiaomi = info.focusProtocol >= 3 && info.xiaomiConfigured;
   let systemBlock = '';
   if (system) {
-    if (!info.supported) systemBlock = '此设备未提供系统实时通知';
-    else if (!info.notifications) systemBlock = '行情通知权限未开启';
+    if (!info.notifications) systemBlock = '行情通知权限未开启';
+    else if (!info.supported) systemBlock = '此设备尚未提供系统实时通知提升';
     else if (info.sdk < 36 && !xiaomi) systemBlock = '当前版本尚未接入小米超级岛';
     else if (info.sdk >= 36 && !info.promotionAllowed && !xiaomi) systemBlock = '实时通知提升权限未开启';
   }
   const floating = !system || native && (info.fallback || Boolean(systemBlock));
   const attached = info.floating && info.overlayPermission;
+  const ordinaryNotification = system && floating && info.notifications && info.systemActive && !attached;
   const preview = $('preview-island');
-  preview.disabled = !state.islandEnabled || !native || !bridge?.previewIsland || !(floating ? attached : info.systemActive);
-  preview.textContent = floating ? '预览悬浮窗 · 10 秒' : '预览系统实时通知 · 10 秒';
+  preview.disabled = !state.islandEnabled || !native || !bridge?.previewIsland || !(floating ? attached || ordinaryNotification : info.systemActive);
+  preview.textContent = ordinaryNotification ? '预览通知栏行情 · 10 秒'
+    : floating ? '预览悬浮窗 · 10 秒' : '预览系统实时通知 · 10 秒';
   let status = '请在 Android 安装版中查看灵动岛状态';
   if (native && !state.islandEnabled) {
-    status = floating ? '已关闭。开启后使用顶部悬浮窗。' : '已关闭。开启后优先使用系统实时通知。';
+    status = system ? '已关闭。开启后优先使用系统实时通知。' : '已关闭。开启后使用顶部悬浮窗。';
   } else if (native && floating) {
     const reason = systemBlock || (system && info.fallback ? '系统未确认实时通知提升' : '');
     const surface = !info.overlayPermission ? '顶部悬浮窗需要授权。'
       : info.floatingVisible ? '顶部悬浮窗正在显示。'
       : attached ? '顶部悬浮窗已就绪。可返回桌面或点击预览。'
       : info.running ? '顶部悬浮窗暂不可用。' : '顶部悬浮窗未运行。可重新开启灵动岛。';
-    status = reason ? `${reason}。${surface}` : surface;
+    const notification = system && info.posted ? '通知栏已显示行情。'
+      : ordinaryNotification ? '可返回桌面或点击预览，在通知栏查看行情。' : '';
+    status = (reason ? reason + '。' : '') + notification + surface;
   } else if (native) {
     if (info.promoted) status = '系统已提升实时通知，显示位置与展开样式由系统控制。';
     else if (info.oemRoute && info.posted) status = '已发送小米焦点通知。顶栏是否显示由系统决定。';
@@ -842,7 +859,7 @@ function paintIslandStatus() {
   const statusText = $('island-system-status');
   if (statusText.textContent !== status) statusText.textContent = status;
   $('island-check-status').hidden = !native;
-  $('island-notification-settings').hidden = !native || !bridge?.islandSettings || !system || !info.supported;
+  $('island-notification-settings').hidden = !native || !bridge?.islandSettings || !system;
   $('island-overlay-settings').hidden = !native || !bridge?.islandOverlaySettings || !floating || Boolean(info.overlayPermission);
   for (const control of document.querySelectorAll('[data-floating-island]')) control.hidden = !floating;
   const cameraReady = Boolean(bridge?.cameraInteractionReady?.());

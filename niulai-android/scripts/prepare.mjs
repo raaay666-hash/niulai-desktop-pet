@@ -7,7 +7,7 @@ const root = path.resolve(project, '..');
 const output = path.join(project, 'build/web');
 const { version } = JSON.parse(await fs.readFile(path.join(project, 'package.json'), 'utf8'));
 await fs.mkdir(path.join(output, 'assets'), { recursive: true });
-for (const file of ['styles.css', 'compat.js', 'market-mobile.css', 'adaptive.css']) await fs.copyFile(path.join(project, 'web', file), path.join(output, file));
+for (const file of ['styles.css', 'compat.js', 'market-mobile.css', 'adaptive.css', 'news-job.html']) await fs.copyFile(path.join(project, 'web', file), path.join(output, file));
 const indexHtml = (await fs.readFile(path.join(project, 'web/index.html'), 'utf8'))
   .replace(/当前版本 \d+\.\d+\.\d+/g, '当前版本 ' + version)
   .replace(/牛来盯盘 Android · \d+\.\d+\.\d+/g, '牛来盯盘 Android · ' + version);
@@ -44,7 +44,7 @@ for (const file of frameFiles) {
   await fs.copyFile(path.join(root, 'assets/2d/frames/webp', file), path.join(output, 'assets/frames', file));
 }
 for (const obsolete of ['bull-rig.json', 'bull-parts-v4.png', 'wood-knock.wav']) await fs.rm(path.join(output, 'assets', obsolete), { force: true });
-await build({ entryPoints: [path.join(project, 'web/app.mjs')], outfile: path.join(output, 'app.js'),
+await build({ entryPoints: ['app', 'news-job'].map(name => path.join(project, 'web', name + '.mjs')), outdir: output,
   bundle: true, minify: true, target: 'chrome58', format: 'iife', legalComments: 'none', metafile: true }).then(async result => {
     const inputs = Object.keys(result.metafile.inputs);
     if (inputs.some(p => /three|skeletal|3d|\.glb$/i.test(p))) throw new Error('Unexpected 3D dependency');

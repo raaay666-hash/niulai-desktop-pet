@@ -132,6 +132,7 @@ const paths = {
   refresh: '<path d="M20 10a8 8 0 10-1 7M20 3v7h-7"/>',
   pet: '<path d="M5 9L3 4l6 3m10 2 2-5-6 3M5 11c0-4 14-4 14 0v6c0 6-14 6-14 0zM8 13v1m8-1v1M9 18h6"/>',
   card: '<rect x="3" y="3" width="18" height="16" rx="3"/><path d="M7 7h5M7 12h10M7 22h10"/>',
+  workshop: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 3v7M14 6.5h7"/>',
   search: '<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/>'
 };
 export function paintIcons(root = document) {

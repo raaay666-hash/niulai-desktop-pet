@@ -79,15 +79,15 @@ try {
   shell('input', 'keyevent', 'KEYCODE_HOME');
   shell('appops', 'set', 'art.niulai.android', 'SYSTEM_ALERT_WINDOW', 'allow');
   shell('am', 'start', '-n', 'art.niulai.android/.MainActivity');
-  await until(() => ui(`(() => { const status = JSON.parse(window.NiulaiNative.islandStatus()); return status.floatingVisible && !status.posted; })()`), 'fallback replaces the ordinary notification once overlay permission is available');
+  await until(() => ui(`(() => { const status = JSON.parse(window.NiulaiNative.islandStatus()); return status.floatingVisible && status.posted; })()`), 'explicit system mode retains the quote notification during floating fallback');
   const fallback = await ui('JSON.parse(window.NiulaiNative.islandStatus())');
   assert.equal(fallback.promoted, false);
-  assert.equal(fallback.posted, false);
+  assert.equal(fallback.posted, true);
   assert.equal(await ui('JSON.parse(window.NiulaiNative.restoreAppState()).islandMode'), 'system');
   assert.match(shell('dumpsys', 'window', 'windows'), /u0 Niulai Quote Island}/);
   await until(() => ui('document.getElementById("island-system-status").textContent.includes("顶部悬浮窗")'), 'fallback status');
   fs.writeFileSync(path.join(output, 'fallback-top.png'), execFileSync(adb, ['-s', serial, 'exec-out', 'screencap', '-p'], { windowsHide: true, timeout: 25000, maxBuffer: 12000000 }));
-  pass('system preference remains saved while the permission-backed top overlay takes over');
+  pass('explicit system mode keeps the quote in the notification shade when the top overlay takes over');
   await ui(`document.querySelector('[data-settings=pet]').click();document.getElementById('petEnabled').click();document.querySelector('[data-settings=island]').click()`);
   await until(() => /u0 Niulai 2D Pet}/.test(shell('dumpsys', 'window', 'windows')), 'independent desktop pet');
   assert.equal(await ui('JSON.parse(window.NiulaiNative.islandStatus()).floatingVisible'), true);
