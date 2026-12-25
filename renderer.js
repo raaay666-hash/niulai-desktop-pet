@@ -15,7 +15,10 @@ import symbols from './main-modules/market-symbols.js';
 import { createFeedbackForm } from './renderer-modules/feedback-form.js';
 import { mountOrderbookPanel } from './renderer-modules/orderbook-panel.js';
 import { mountDesktopPlugins } from './renderer-modules/desktop-plugins.js';
+import { mountPluginWorkshop } from './renderer-modules/plugin-workshop.js';
+import { createProMarketWorkspace } from './renderer-modules/pro-market-workspace.js';
 import { applyAppearance } from './renderer-modules/system-appearance.js';
+import { setMarketQuotePrice } from './renderer-modules/live-price.js';
 
 let data, tab = 'home', settingsPanel = 'general', positionCode, toastTimer, searchTimer, searchEpoch = 0;
 let tabRevision = 0;
@@ -70,7 +73,7 @@ wood.state('muyu');
 const voice = new TapVoice('assets/audio/niulai-tap.wav');
 const mamaVoice = new MamaVoice();
 const sounds = { rise: new Audio('assets/audio/niulai.mp3'), fall: new Audio('assets/audio/mama.mp3') };
-const titles = { home: '盯盘', watchlist: '自选', portfolio: '持仓', orderbook: '插件', muyu: '木鱼', settings: '设置' };
+const titles = { home: '盯盘', watchlist: '自选', portfolio: '持仓', orderbook: '插件工坊', muyu: '木鱼', settings: '设置' };
 const selectedStock = () => data.state.stocks.find(stock => stock.code === data.state.selected);
 const settings = () => data.state.settings;
 const quiet = () => isQuietOfficeActive(settings().quietOffice);
@@ -85,30 +88,73 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => status.hidden = true, 3500);
 }
-const changeOrderbookVisibility = mountOrderbookPanel($('orderbook-pane'), {
-  api, toast, selected: () => data?.state?.selected
-});
-let activePlugin = 'orderbook';
-const pluginButtons = document.querySelectorAll('[data-plugin]');
+let activePlugin = null;
+const workshopCatalog = $('plugin-workshop-catalog');
+const workshopTool = $('plugin-workshop-tool');
+const workshopTitle = $('plugin-workshop-tool-title');
+const headerActions = document.querySelector('.header-actions');
+const appFooter = document.querySelector('.app-footer');
 const desktopPlugins = mountDesktopPlugins($('desktop-plugins'), {
   select: code => selectStock(code, true)
 });
-for (const button of pluginButtons) {
-  button.onclick = () => {
-    if (activePlugin === button.dataset.plugin) return;
-    activePlugin = button.dataset.plugin;
-    tabRevision++;
-    syncPluginVisibility();
-    render();
-  };
+let proWorkspace;
+const workshop = mountPluginWorkshop($('view-orderbook'), {
+  api, toast, open: changePlugin, close: () => changePlugin(null),
+  confirmUninstall(plugin, run) {
+    setText($('confirm-title'), '卸载' + plugin.name);
+    setText($('confirm-message'), '卸载会清除本轮模拟记录。');
+    $('confirm-accept').onclick = async () => {
+      const accept = $('confirm-accept');
+      accept.disabled = true;
+      try { if (await run()) $('confirm-dialog').close(); }
+      finally { accept.disabled = false; }
+    };
+    openDialog('confirm-dialog');
+  }
+});
+const changeOrderbookVisibility = mountOrderbookPanel($('orderbook-pane'), {
+  api, toast, selected: () => data?.state?.selected, statusChanged: workshop.orderbookChanged
+});
+function setHidden(node, hidden) {
+  if (node.hidden !== hidden) node.hidden = hidden;
+}
+function changePlugin(plugin) {
+  if (activePlugin === plugin) return;
+  activePlugin = plugin;
+  tabRevision++;
+  render();
+  window.scrollTo(0, 0);
+  if (plugin) workshopTitle.focus({ preventScroll: true });
 }
 function syncPluginVisibility() {
-  const shown = tab === 'orderbook' && !document.hidden;
-  const orderbook = activePlugin === 'orderbook';
-  $('orderbook-pane').hidden = !orderbook;
-  for (const button of pluginButtons) button.setAttribute('aria-pressed', String(button.dataset.plugin === activePlugin));
+  const onWorkshop = tab === 'orderbook';
+  const shown = onWorkshop && !document.hidden;
+  const enabled = data.state.settings.workshopPlugins;
+  if (activePlugin && !activePlugin.external && !enabled[activePlugin.id]) activePlugin = null;
+  const id = activePlugin?.id;
+  const orderbook = id === 'orderbook';
+  const pro = id === 'pro-market';
+  setHidden(workshopCatalog, Boolean(id));
+  setHidden(workshopTool, !id);
+  setHidden(headerActions, onWorkshop && !id);
+  setHidden(appFooter, onWorkshop && !id);
+  setHidden($('orderbook-pane'), !orderbook);
+  setHidden($('pro-market-workspace'), !pro);
+  if (id) setText(workshopTitle, activePlugin.name);
   changeOrderbookVisibility(shown && orderbook);
-  desktopPlugins.setActive(shown && !orderbook ? activePlugin : null);
+  const legacyPanel = shown && (id === 'heatmap' || id === 'replay') ? id : null;
+  if (legacyPanel) desktopPlugins.update(data);
+  desktopPlugins.setActive(legacyPanel);
+  if (enabled['pro-market']) {
+    proWorkspace ??= createProMarketWorkspace({
+      host: $('pro-market-workspace'), api, onSelectSymbol: code => selectStock(code, false)
+    });
+    proWorkspace.update(data, shown && pro);
+  } else if (proWorkspace) {
+    proWorkspace.destroy();
+    proWorkspace = undefined;
+  }
+  workshop.update(enabled, shown && !id);
 }
 async function perform(task, done) {
   try {
@@ -264,7 +310,7 @@ function renderStocks(id) {
     setAttributeValue(item.row, 'title', [stock.name, warning, presentation.detail].filter(Boolean).join('\n'));
     setAttributeValue(item.button, 'aria-label', '盯盘 ' + stock.name + (warning ? '，' + warning : ''));
     setText(item.name, stock.name);
-    setText(item.code, displaySymbol(stock.code) + (presentation.label ? ' · ' + presentation.label : ''));
+    setText(item.code, displaySymbol(stock.code) + (presentation.label && (full || !warning) ? ' · ' + presentation.label : ''));
     const color = tone(quote?.changePct);
     const percent = Number.isFinite(quote?.changePct) ? signed(quote.changePct) + '%' : '';
     setAttributeValue(item.price, 'class', 'stock-price ' + color);
@@ -346,8 +392,15 @@ function renderQuoteStatus() {
   const presentation = quotePresentation(entry, settings().interval);
   if (tab === 'home') {
     setText($('session'), presentation.session || marketSession(data.state.selected));
-    setAttributeValue($('connection'), 'class', 'connection ' + (presentation.warning ? 'error' : quote ? 'ok' : ''));
-    setText($('connection'), presentation.summary);
+    const paused = data.suspended;
+    const failed = Boolean(entry?.error);
+    const status = paused ? '休眠已暂停' : failed ? (quote ? '更新延迟，保留上次报价' : '暂未取得报价') : presentation.message;
+    const source = quote && Number.isFinite(quote.quotedAt)
+      ? [status, presentation.provider, '报价 ' + presentation.stamp].filter(Boolean).join(' · ')
+      : paused || failed ? [status, quote && presentation.provider, quote && '接收 ' + time(entry.received)].filter(Boolean).join(' · ') : presentation.summary;
+    setAttributeValue($('connection'), 'class', 'connection ' + (paused || failed || presentation.warning ? 'error' : quote ? 'ok' : ''));
+    setText($('connection'), source);
+    $('quote-retry').hidden = !failed || paused;
     setAttributeValue($('connection'), 'title', presentation.detail);
   }
   let footer = '等待行情';
@@ -360,6 +413,7 @@ function renderQuoteStatus() {
   setAttributeValue($('footer-status'), 'title', presentation.detail);
 }
 function renderManualRefresh() {
+  $('quote-retry').disabled = refreshRequested;
   $('refresh').disabled = refreshRequested;
   $('refresh').setAttribute('aria-busy', String(refreshRequested));
   $('refresh-label').textContent = refreshRequested ? '刷新中…' : '刷新行情';
@@ -374,10 +428,12 @@ function updateMarketPanels(force = false) {
   marketDetails.update(stock.code, active, { entry: currentEntry(), custom, source: name, interval: settings().interval, force });
   marketNews.update(stock, active, data.state.news, data.state.stocks);
 }
-function renderPrimaryQuote(stock, quote) {
+function renderPrimaryQuote(stock, entry) {
+  $('quote-step').hidden = data.state.stocks.length < 2;
+  const quote = entry?.quote;
   setText($('quote-name'), stock.name);
   setText($('quote-code'), displaySymbol(stock.code) + ' · ' + currency(stock.code));
-  setText($('price'), marketPrice(quote?.price, stock.code));
+  setMarketQuotePrice($('price'), entry, stock.code, { interval: settings().interval, active: tab === 'home', motion: settings().motion, suspended: data.suspended });
   setText($('change'), signed(quote?.change));
   setText($('percent'), Number.isFinite(quote?.changePct) ? signed(quote.changePct) + '%' : '—');
   const className = 'quote-number ' + tone(quote?.changePct);
@@ -407,15 +463,15 @@ function render() {
     setAttributeValue($('privacy-toggle'), 'aria-pressed', String(settings().private));
     setAttributeValue($('privacy-toggle'), 'title', settings().private ? '显示持仓金额' : '隐藏持仓金额');
     const stock = selectedStock(), entry = currentEntry();
-    renderPrimaryQuote(stock, entry?.quote);
+    renderPrimaryQuote(stock, entry);
     if (tab === 'home') renderHome(stock, entry);
     else if (tab === 'watchlist') renderStocks('watch-stocks');
     else if (tab === 'portfolio') renderPortfolio();
     else if (tab === 'muyu') renderCounts();
     else if (tab === 'settings') { syncControls(); renderSourceStatus(); }
-    else if (tab === 'orderbook' && activePlugin !== 'orderbook') desktopPlugins.update(data);
     renderQuoteStatus();
   }
+  syncPluginVisibility();
   updateMarketPanels();
   updateMood();
   processFeatures();
@@ -439,7 +495,6 @@ function changeTab(next) {
   }
   for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== 'view-' + tab;
   $('page-title').textContent = titles[tab];
-  syncPluginVisibility();
   if (tab === 'settings' && data) buildSettings();
   render();
   window.scrollTo(0, tabScroll.get(next) || 0);
@@ -763,6 +818,7 @@ function processFeatures() {
     storeJson('niulai:daily-session-v1:' + code, session.snapshot());
     for (const hit of alerts.evaluate({ quote: entry.quote, position: held, events })) {
       const label = hit.type === 'pnl_amount' ? `累计盈亏${hit.comparator === 'lte' ? '跌至' : '达到'} ${currency(code)} ${fmt(hit.value)}` : hit.label;
+      proWorkspace?.recordAlert(code, hit, label, entry);
       toast(selectedStock().name + ' · ' + label);
       if (document.hidden && !data.suspended) api.notify(selectedStock().name + ' · ' + label).catch(() => {});
       if (hit.presentation === '2d') api.window('preview', hit.direction > 0 ? 'clap' : 'cover');
@@ -816,11 +872,21 @@ api.onMamaVoice(({ volume }) => {
     stopAudio(); mamaVoice.play(volume).catch(() => {});
   }
 });
-for (const button of document.querySelectorAll('[data-tab]')) button.onclick = () => changeTab(button.dataset.tab);
+for (const button of document.querySelectorAll('[data-tab]')) button.onclick = () => {
+  if (tab === 'orderbook' && button.dataset.tab === tab && activePlugin) changePlugin(null);
+  else changeTab(button.dataset.tab);
+};
 document.querySelector('.brand').onclick = event => { event.preventDefault(); changeTab('home'); };
 for (const button of document.querySelectorAll('.add-stock')) button.onclick = openSearch;
 $('header-search').onclick = openSearch;
 $('all-stocks').onclick = $('select-stock').onclick = () => changeTab('watchlist');
+$('quote-retry').onclick = () => $('refresh').click();
+function stepQuote(delta) {
+  const { stocks, selected } = data.state;
+  const index = stocks.findIndex(stock => stock.code === selected);
+  if (stocks.length > 1 && index >= 0) selectStock(stocks[(index + delta + stocks.length) % stocks.length].code);
+}
+for (const button of $('quote-step').children) button.onclick = () => stepQuote(Number(button.dataset.step));
 $('refresh').onclick = async () => {
   if (refreshRequested || !data) return;
   refreshRequested = true;
@@ -919,13 +985,22 @@ for (const spec of catalog) {
 $('preview-floating').onclick = () => perform(api.window('preview', motionPreview));
 document.addEventListener('keydown', event => {
   if (event.isComposing) return;
+  if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && tab === 'home' && data?.state &&
+      ['ArrowUp', 'ArrowDown'].includes(event.key) && !document.querySelector('dialog[open]') &&
+      !event.target.closest('input,select,textarea,[contenteditable],.market-chart')) {
+    event.preventDefault();
+    if (!event.repeat) stepQuote(event.key === 'ArrowUp' ? -1 : 1);
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openSearch(); return; }
   if ((event.ctrlKey || event.metaKey) && /^[1-4]$/.test(event.key) && !document.querySelector('dialog[open]')) { event.preventDefault(); changeTab(['home', 'watchlist', 'portfolio', 'muyu'][Number(event.key) - 1]); return; }
   if (event.code === 'Space' && tab === 'muyu' && !document.querySelector('dialog[open]') && !event.target.closest('input, select, button, textarea')) { event.preventDefault(); $('wood-tap').click(); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopAudio();
-  syncPluginVisibility();
+  if (document.hidden) {
+    stopAudio();
+    if (data?.state) setMarketQuotePrice($('price'), currentEntry(), data.state.selected, { active: false });
+  }
   render();
 });
 window.addEventListener('online', () => perform(api.refresh()));

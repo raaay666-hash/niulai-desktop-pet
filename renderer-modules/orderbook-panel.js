@@ -15,7 +15,7 @@ const sideLabel = { buy: '买入', sell: '卖出' };
 const number = value => formatNumber.format(value);
 const amount = value => formatAmount.format(value);
 
-export function mountOrderbookPanel(view, { api, toast, selected }) {
+export function mountOrderbookPanel(view, { api, toast, selected, statusChanged }) {
   const get = name => view.querySelector('#ob-' + name);
   const source = get('source'), strategy = get('strategy'), form = get('setup');
   const inputs = Object.fromEntries(Object.entries(fields).map(([key, label]) => {
@@ -64,6 +64,7 @@ export function mountOrderbookPanel(view, { api, toast, selected }) {
   function show(next) {
     const previous = viewState;
     viewState = next;
+    statusChanged?.(next);
     needsStatus = false;
     const installed = Boolean(next.version);
     if (installed && next.version !== previous?.version) {

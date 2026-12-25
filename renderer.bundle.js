@@ -33,24 +33,24 @@
         HK: "hk",
         US: "us"
       });
-      var MARKET_LABEL = Object.freeze({
+      var MARKET_LABEL2 = Object.freeze({
         [MARKET.CN]: "A\u80A1",
         [MARKET.HK]: "\u6E2F\u80A1",
         [MARKET.US]: "\u7F8E\u80A1"
       });
-      function marketForSymbol3(symbol) {
+      function marketForSymbol4(symbol) {
         const value = String(symbol || "").toLowerCase();
         if (value.startsWith("rt_hk")) return MARKET.HK;
         if (value.startsWith("gb_")) return MARKET.US;
         return MARKET.CN;
       }
-      function normalizeMarketList(markets) {
-        const values = Array.isArray(markets) ? markets : [MARKET.CN, MARKET.HK, MARKET.US];
+      function normalizeMarketList(markets2) {
+        const values = Array.isArray(markets2) ? markets2 : [MARKET.CN, MARKET.HK, MARKET.US];
         const normalized = [...new Set(values.map((value) => String(value).toLowerCase()))].filter((value) => Object.values(MARKET).includes(value));
         return normalized.length ? normalized : [MARKET.CN, MARKET.HK, MARKET.US];
       }
-      function normalizeMarketSymbol2(input, markets) {
-        const allowed = normalizeMarketList(markets);
+      function normalizeMarketSymbol2(input, markets2) {
+        const allowed = normalizeMarketList(markets2);
         let value = String(input || "").trim().replace(/\s+/g, "");
         const lower = value.toLowerCase();
         if (lower === "\u4E0A\u8BC1\u6307\u6570" || lower === "\u4E0A\u8BC1") return allowed.includes(MARKET.CN) ? "s_sh000001" : null;
@@ -71,7 +71,7 @@
         if (/^gb_[a-z][a-z0-9.-]{0,11}$/.test(lower)) {
           return allowed.includes(MARKET.US) ? lower : null;
         }
-        value = value.replace(/^\$/, "").replace(/\.us$/i, "").replace(/^us/i, "");
+        value = value.replace(/^\$/, "").replace(/\.us$/i, "").replace(/^us[:._-]/i, "").replace(/^us(?=[A-Z][A-Z0-9.-]*$)/, "");
         if (/^[a-z][a-z0-9.-]{0,11}$/i.test(value) && /[a-z]/i.test(value)) {
           const ticker = value.replace(/[^a-z0-9.-]/gi, "").toLowerCase();
           return ticker && allowed.includes(MARKET.US) ? `gb_${ticker}` : null;
@@ -85,7 +85,7 @@
         return value.replace(/^s_/, "");
       }
       function quoteProviderSymbol2(symbol, provider = "sina") {
-        const market = marketForSymbol3(symbol);
+        const market = marketForSymbol4(symbol);
         if (provider === "sina") return String(symbol);
         if (market === MARKET.HK) return `hk${String(symbol).slice(5)}`;
         if (market === MARKET.US) return `us${String(symbol).slice(3).toUpperCase()}`;
@@ -94,29 +94,29 @@
       function decodeJavascriptString(value) {
         return String(value || "").replace(/\\u([0-9a-f]{4})/gi, (_match, hex2) => String.fromCharCode(Number.parseInt(hex2, 16))).replace(/\\"/g, '"').replace(/\\\\/g, "\\");
       }
-      function parseTencentSuggestions2(text, markets) {
-        const allowed = normalizeMarketList(markets);
+      function parseTencentSuggestions2(text, markets2) {
+        const allowed = normalizeMarketList(markets2);
         const match = String(text || "").match(/v_hint="([\s\S]*?)"\s*;?/);
         if (!match) return [];
         const seen = /* @__PURE__ */ new Set();
         const results = [];
         for (const row of decodeJavascriptString(match[1]).split("^")) {
           const [prefix, rawCode, name, , type] = row.split("~");
-          if (!prefix || !rawCode || type !== "GP") continue;
+          if (!prefix || !rawCode || !/^(?:GP(?:-[AB])?|ZS|JJ|ETF|LOF)$/.test(type || "")) continue;
           let code = null;
-          if (prefix === "sh" || prefix === "sz") code = `s_${prefix}${rawCode}`;
-          else if (prefix === "hk") code = `rt_hk${String(rawCode).padStart(5, "0")}`;
+          if ((prefix === "sh" || prefix === "sz") && /^\d{6}$/.test(rawCode)) code = `s_${prefix}${rawCode}`;
+          else if (prefix === "hk" && /^\d{1,5}$/.test(rawCode)) code = `rt_hk${String(rawCode).padStart(5, "0")}`;
           else if (prefix === "us") {
             const ticker = String(rawCode).replace(/\.(oq|o|n|a|ps|k)$/i, "").toLowerCase();
-            code = `gb_${ticker}`;
+            if (/^[a-z][a-z0-9.-]{0,11}$/.test(ticker)) code = `gb_${ticker}`;
           }
-          if (!code || !allowed.includes(marketForSymbol3(code)) || seen.has(code)) continue;
+          if (!code || !allowed.includes(marketForSymbol4(code)) || seen.has(code)) continue;
           seen.add(code);
           results.push({
             code,
             name: name || displaySymbol3(code),
-            market: marketForSymbol3(code),
-            marketLabel: MARKET_LABEL[marketForSymbol3(code)],
+            market: marketForSymbol4(code),
+            marketLabel: MARKET_LABEL2[marketForSymbol4(code)],
             displayCode: displaySymbol3(code)
           });
           if (results.length >= 12) break;
@@ -126,17 +126,17 @@
       function externalQuoteUrl(symbol) {
         const code = normalizeMarketSymbol2(symbol);
         if (!code) return null;
-        const market = marketForSymbol3(code);
+        const market = marketForSymbol4(code);
         if (market === MARKET.HK) return `https://gu.qq.com/hk${code.slice(5)}/gp`;
         if (market === MARKET.US) return `https://gu.qq.com/us${code.slice(3).toUpperCase()}/gp`;
         return `https://gu.qq.com/${code.replace(/^s_/, "")}/gp`;
       }
       module.exports = {
         MARKET,
-        MARKET_LABEL,
+        MARKET_LABEL: MARKET_LABEL2,
         normalizeMarketList,
         normalizeMarketSymbol: normalizeMarketSymbol2,
-        marketForSymbol: marketForSymbol3,
+        marketForSymbol: marketForSymbol4,
         displaySymbol: displaySymbol3,
         quoteProviderSymbol: quoteProviderSymbol2,
         parseTencentSuggestions: parseTencentSuggestions2,
@@ -148,12 +148,12 @@
   // main-modules/quote-time.js
   var require_quote_time = __commonJS({
     "main-modules/quote-time.js"(exports, module) {
-      var { marketForSymbol: marketForSymbol3 } = require_market_symbols();
+      var { marketForSymbol: marketForSymbol4 } = require_market_symbols();
       var US_ZONE = "America/New_York";
       var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
       var clockFormats2 = /* @__PURE__ */ new Map();
-      function marketClock3(code, now = Date.now()) {
-        const market = marketForSymbol3(code);
+      function marketClock4(code, now = Date.now()) {
+        const market = marketForSymbol4(code);
         const zone = market === "us" ? US_ZONE : "Asia/Shanghai";
         if (!clockFormats2.has(zone)) {
           clockFormats2.set(zone, new Intl.DateTimeFormat("en-US", {
@@ -165,11 +165,14 @@
             hour: "2-digit",
             minute: "2-digit",
             second: "2-digit",
+            hour12: false,
             hourCycle: "h23"
           }));
         }
         const parts = Object.fromEntries(clockFormats2.get(zone).formatToParts(new Date(now)).map((part) => [part.type, part.value]));
-        const minute = Number(parts.hour) * 60 + Number(parts.minute);
+        const hour = Number(parts.hour) % 24;
+        parts.hour = String(hour).padStart(2, "0");
+        const minute = hour * 60 + Number(parts.minute);
         const dateKey = `${parts.year}-${parts.month}-${parts.day}`;
         let phase = "closed";
         if (["Sat", "Sun"].includes(parts.weekday)) phase = "weekend";
@@ -190,11 +193,11 @@
         if (!Number.isFinite(wanted)) return null;
         let timestamp = wanted;
         for (let attempt = 0; attempt < 2; attempt++) {
-          const actual2 = marketClock3(code, timestamp);
+          const actual2 = marketClock4(code, timestamp);
           const represented = Date.UTC(Number(actual2.year), Number(actual2.month) - 1, Number(actual2.day), Number(actual2.hour), Number(actual2.minute), Number(actual2.second));
           timestamp += wanted - represented;
         }
-        const actual = marketClock3(code, timestamp);
+        const actual = marketClock4(code, timestamp);
         return Number(actual.year) === year && Number(actual.month) - 1 === month && Number(actual.day) === day && Number(actual.hour) === hour && Number(actual.minute) === minute ? timestamp : null;
       }
       function parseQuoteTime(value, code, reference = Date.now()) {
@@ -204,24 +207,24 @@
           const [, year2, month2, day2, hour2, minute2, second] = numeric.map(Number);
           return wallTime(year2, month2 - 1, day2, hour2, minute2, second, code);
         }
-        if (marketForSymbol3(code) !== "us") return null;
+        if (marketForSymbol4(code) !== "us") return null;
         const american = /^([a-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2})(AM|PM)(?:\s+(EST|EDT))?$/i.exec(text);
         if (!american) return null;
         const month = MONTHS.indexOf(american[1].toLowerCase());
         const day = Number(american[2]), rawHour = Number(american[3]), minute = Number(american[4]);
         if (month < 0 || rawHour < 1 || rawHour > 12 || minute > 59 || day < 1 || day > 31) return null;
         const hour = rawHour % 12 + (american[5].toUpperCase() === "PM" ? 12 : 0);
-        const year = Number(marketClock3(code, reference).year);
+        const year = Number(marketClock4(code, reference).year);
         const candidates = [year - 1, year, year + 1].map((candidate) => {
           if (american[6]) {
             const offset = american[6].toUpperCase() === "EDT" ? 4 : 5;
             const timestamp = Date.UTC(candidate, month, day, hour + offset, minute);
-            const clock = marketClock3(code, timestamp);
+            const clock = marketClock4(code, timestamp);
             return Number(clock.month) - 1 === month && Number(clock.day) === day && Number(clock.hour) === hour ? timestamp : null;
           }
           return wallTime(candidate, month, day, hour, minute, 0, code);
         }).filter(Number.isFinite);
-        candidates.sort((a, b) => Math.abs(a - reference) - Math.abs(b - reference));
+        candidates.sort((a, b2) => Math.abs(a - reference) - Math.abs(b2 - reference));
         return candidates[0] ?? null;
       }
       function quoteHealth2(record, interval = 10, now = Date.now()) {
@@ -231,14 +234,14 @@
         if (record.error || !record.received || now - record.received > maxReceiveAge || record.received > now + 5e3) {
           return { warning: true, actionable: false, message: record.error ? "\u66F4\u65B0\u5EF6\u8FDF \xB7 " + record.error : "\u8FDE\u63A5\u66F4\u65B0\u5EF6\u8FDF" };
         }
-        if (marketForSymbol3(quote.code) !== "us" && quote.source !== "custom") return { warning: false, actionable: true, message: "" };
+        if (marketForSymbol4(quote.code) !== "us" && quote.source !== "custom") return { warning: false, actionable: true, message: "" };
         if (!Number.isFinite(quote.quotedAt) || quote.quotedAt > now + 9e4) {
           return { warning: true, actionable: false, message: "\u62A5\u4EF7\u65F6\u95F4\u672A\u786E\u8BA4" };
         }
-        const clock = marketClock3(quote.code, now);
+        const clock = marketClock4(quote.code, now);
         const active = ["pre", "regular", "post"].includes(clock.phase);
         if (!active) return { warning: false, actionable: false, message: "\u4F11\u5E02" };
-        if (quote.session !== clock.phase || marketClock3(quote.code, quote.quotedAt).dateKey !== clock.dateKey) {
+        if (quote.session !== clock.phase || marketClock4(quote.code, quote.quotedAt).dateKey !== clock.dateKey) {
           return { warning: true, actionable: false, message: { pre: "\u76D8\u524D\u62A5\u4EF7\u5F85\u66F4\u65B0", regular: "\u5E38\u89C4\u62A5\u4EF7\u5F85\u66F4\u65B0", post: "\u76D8\u540E\u62A5\u4EF7\u5F85\u66F4\u65B0" }[clock.phase] };
         }
         if (now - quote.quotedAt > Math.max(12e4, interval * 3e3)) {
@@ -257,7 +260,7 @@
         }
         return latest;
       }
-      module.exports = { marketClock: marketClock3, parseQuoteTime, quoteHealth: quoteHealth2, newestQuote };
+      module.exports = { marketClock: marketClock4, parseQuoteTime, quoteHealth: quoteHealth2, newestQuote };
     }
   });
 
@@ -266,28 +269,28 @@
     "main-modules/quote-parsers.js"(exports, module) {
       var {
         MARKET,
-        marketForSymbol: marketForSymbol3,
+        marketForSymbol: marketForSymbol4,
         quoteProviderSymbol: quoteProviderSymbol2
       } = require_market_symbols();
-      var { marketClock: marketClock3, parseQuoteTime } = require_quote_time();
+      var { marketClock: marketClock4, parseQuoteTime } = require_quote_time();
       function parseSinaQuote2(text, symbol, now = Date.now()) {
         const escaped = String(symbol).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const match = String(text || "").match(new RegExp(`var hq_str_${escaped}="([^"]*)"`));
         if (!match || !match[1]) return null;
         const parts = match[1].split(",");
-        const market = marketForSymbol3(symbol);
+        const market = marketForSymbol4(symbol);
         const layout = market === MARKET.HK ? { name: 1, price: 6, change: 7, changePct: 8, prevClose: 3, volume: 12, amount: 11, date: 17, time: 18 } : market === MARKET.US ? { name: 0, price: 1, change: 4, changePct: 2, prevClose: 26, volume: 10, amount: 12, time: 3 } : { name: 0, price: 1, change: 2, changePct: 3, volume: 4, amount: 5, time: 31 };
         const price = Number.parseFloat(parts[layout.price]);
         const change = Number.parseFloat(parts[layout.change]);
         const changePct = Number.parseFloat(parts[layout.changePct]);
-        if (![price, change, changePct].every(Number.isFinite)) return null;
+        if (!(price > 0) || ![price, change, changePct].every(Number.isFinite)) return null;
         const providedPrevClose = Number.parseFloat(parts[layout.prevClose]);
         const quote = {
           code: symbol,
           name: parts[layout.name] || String(symbol).replace(/^(s_|rt_hk|gb_)/, ""),
           price,
           change,
-          prevClose: Number.isFinite(providedPrevClose) ? providedPrevClose : price - change,
+          prevClose: Number.isFinite(providedPrevClose) && providedPrevClose > 0 ? providedPrevClose : price - change,
           changePct,
           volume: parts[layout.volume] || "",
           amount: parts[layout.amount] || "",
@@ -318,7 +321,7 @@
         const extendedPrice = Number.parseFloat(parts[21]);
         const extendedAt = parseQuoteTime(parts[24], symbol, reference);
         if (!(extendedPrice > 0) || !Number.isFinite(extendedAt) || extendedAt > now + 9e4) return quote;
-        const phase = marketClock3(symbol, extendedAt).phase;
+        const phase = marketClock4(symbol, extendedAt).phase;
         if (!["pre", "post"].includes(phase) || Number.isFinite(regular.quotedAt) && extendedAt <= regular.quotedAt) return quote;
         const extendedChange = extendedPrice - regular.price;
         return {
@@ -343,19 +346,19 @@
       function parseTencentQuote2(text, symbol) {
         const parts = tencentQuoteParts(text, quoteProviderSymbol2(symbol, "tencent"));
         if (!parts) return null;
-        const market = marketForSymbol3(symbol);
+        const market = marketForSymbol4(symbol);
         const detailed = market !== MARKET.CN;
         const price = Number.parseFloat(parts[3]);
         const change = Number.parseFloat(parts[detailed ? 31 : 4]);
         const changePct = Number.parseFloat(parts[detailed ? 32 : 5]);
-        if (![price, change, changePct].every(Number.isFinite)) return null;
+        if (!(price > 0) || ![price, change, changePct].every(Number.isFinite)) return null;
         const providedPrevClose = Number.parseFloat(parts[4]);
         const quote = {
           code: symbol,
           name: parts[1] || String(symbol).replace(/^(s_|rt_hk|gb_)/, ""),
           price,
           change,
-          prevClose: detailed && Number.isFinite(providedPrevClose) ? providedPrevClose : price - change,
+          prevClose: detailed && Number.isFinite(providedPrevClose) && providedPrevClose > 0 ? providedPrevClose : price - change,
           changePct,
           volume: parts[6] || "",
           amount: parts[detailed ? 37 : 7] || "",
@@ -379,6 +382,7 @@
   var require_desktop_state = __commonJS({
     "main-modules/desktop-state.cjs"(exports, module) {
       var { normalizeMarketSymbol: normalizeMarketSymbol2, displaySymbol: displaySymbol3 } = require_market_symbols();
+      var DEFAULT_WORKSHOP_PLUGINS = Object.freeze({ "pro-market": false, heatmap: true, replay: true });
       var DEFAULTS = Object.freeze({
         theme: "system",
         sound: false,
@@ -408,6 +412,7 @@
         closeSummary: false,
         quoteSourceMode: "public",
         quoteSourceFallback: false,
+        workshopPlugins: DEFAULT_WORKSHOP_PLUGINS,
         quietOffice: { enabled: false, start: "09:30", end: "11:30" }
       });
       var DEFAULT_STOCKS = [
@@ -417,7 +422,7 @@
       ];
       var MAX_NEWS_FOLLOWS = 12;
       var positive = (value) => Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : 0;
-      var clamp2 = (value, min, max, fallback) => Number.isFinite(Number(value)) ? Math.max(min, Math.min(max, Number(value))) : fallback;
+      var clamp5 = (value, min, max, fallback) => Number.isFinite(Number(value)) ? Math.max(min, Math.min(max, Number(value))) : fallback;
       function normalizeSettings(raw = {}) {
         if (!raw || typeof raw !== "object") raw = {};
         const result = { ...DEFAULTS };
@@ -425,14 +430,18 @@
         for (const [key, fallback] of Object.entries(DEFAULTS)) {
           if (typeof fallback === "boolean" && typeof raw[key] === "boolean") result[key] = raw[key];
         }
+        result.workshopPlugins = Object.fromEntries(Object.entries(DEFAULT_WORKSHOP_PLUGINS).map(([id, fallback]) => {
+          const enabled = raw.workshopPlugins?.[id];
+          return [id, typeof enabled === "boolean" ? enabled : fallback];
+        }));
         for (const key of ["theme", "widgetTheme"]) {
           if (["system", "light", "dark"].includes(raw[key])) result[key] = raw[key];
         }
         result.petMode = raw.petMode === "muyu" ? "muyu" : "market";
         const interval = Number(raw.interval);
         result.interval = [0.2, 0.5, 1, 2, 5, 10, 30].includes(interval) ? interval : DEFAULTS.interval;
-        result.volume = clamp2(raw.volume, 0, 1, DEFAULTS.volume);
-        result.petScale = clamp2(raw.petScale, 75, 125, DEFAULTS.petScale);
+        result.volume = clamp5(raw.volume, 0, 1, DEFAULTS.volume);
+        result.petScale = clamp5(raw.petScale, 75, 125, DEFAULTS.petScale);
         result.scene = [0, 1, 2, 3].includes(Number(raw.scene)) ? Number(raw.scene) : 0;
         const quiet2 = raw.quietOffice || {};
         const validTime = (value) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value));
@@ -1026,7 +1035,7 @@
     return promise;
   }
   var BullMotion = class {
-    constructor(canvas, fallback, { assetBase = "assets/frames/", player = new FramePlayer(), fps = 60, miniFps = 30, transitionMs = 0, breathing = false, prepareSheet = null, highQuality = false } = {}) {
+    constructor(canvas, fallback, { assetBase = "assets/frames/", player = new FramePlayer(), fps = 60, miniFps = 30, transitionMs = 0, breathing = false, prepareSheet = null, highQuality = false, active = true, initialState = "idle" } = {}) {
       this.canvas = canvas;
       this.fallback = fallback;
       this.assetBase = assetBase;
@@ -1037,7 +1046,7 @@
       this.breathing = breathing;
       this.prepareSheet = prepareSheet;
       this.highQuality = highQuality;
-      this.active = true;
+      this.active = active;
       this.motion = true;
       this.mini = false;
       this.raf = 0;
@@ -1045,7 +1054,7 @@
       this.requested = 0;
       this.sheet = null;
       this.draw = this.draw.bind(this);
-      this.state("idle");
+      if (initialState) this.state(initialState);
     }
     async select(id, replay, options) {
       if (!bull_frames_default.clips[id]) id = "loading";
@@ -1117,25 +1126,25 @@
         return;
       }
       this.last = this.motion && elapsed >= interval && elapsed < interval * 3 ? now - elapsed % interval : now;
-      const w = this.canvas.width, h = this.canvas.height;
-      const size = this.mini ? Math.min(w * 1.04, h * 1.08) : Math.min(w * 0.94, h * 0.96);
+      const w = this.canvas.width, h3 = this.canvas.height;
+      const size = this.mini ? Math.min(w * 1.04, h3 * 1.08) : Math.min(w * 0.94, h3 * 0.96);
       const frame = this.player.frame(now, this.motion);
       const drawing = this.getDrawing(frame);
       const clock = this.player.pausedAt ?? now;
       const clip = bull_frames_default.clips[this.player.id];
       const duration = bull_frames_default.sheets[clip.sheet].duration;
       const smooth2 = (value) => {
-        const t = Math.min(1, Math.max(0, value));
-        return t * t * (3 - 2 * t);
+        const t2 = Math.min(1, Math.max(0, value));
+        return t2 * t2 * (3 - 2 * t2);
       };
       const restWeight = this.player.id === "idle" ? 1 : smooth2((frame.elapsed - duration) / 180) * smooth2((duration + clip.rest - frame.elapsed) / 180);
       const breath = this.breathing && this.motion && this.player.id !== "muyu" ? (1 - Math.cos((clock - this.player.started) * Math.PI * 2 / 4200)) * 0.5 * restWeight : 0;
       const width = size * (1 + breath * 3e-3), height = size * (1 + breath * 8e-3);
-      const x = (w - width) / 2, y = h - height - h * 0.01;
+      const x3 = (w - width) / 2, y3 = h3 - height - h3 * 0.01;
       const blend = this.transition ? smooth2((clock - this.transition.started) / this.transitionMs) : 1;
       if (blend >= 1) this.transition = null;
-      const continuous = breath > 0 || this.transition || this.hasContinuousEffects();
-      const key = [this.sheetName, frame.index, w, h, this.mini, this.motion, continuous ? clock : 0, drawing.key].join(":");
+      const continuous = breath > 0 || this.transition || this.hasContinuousEffects(frame);
+      const key = [this.sheetName, frame.index, w, h3, this.mini, this.motion, continuous ? clock : 0, drawing.key].join(":");
       const ticking = this.motion && (this.player.id !== "muyu" || this.player.knocking || this.transition);
       if (key === this.renderKey) {
         if (ticking) this.raf = requestAnimationFrame(this.draw);
@@ -1145,24 +1154,24 @@
       const ctx = this.canvas.getContext("2d");
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = this.highQuality ? "high" : "low";
-      ctx.clearRect(0, 0, w, h);
+      ctx.clearRect(0, 0, w, h3);
       let target = ctx;
       if (this.transition) {
         this.layer ||= document.createElement("canvas");
         if (this.layer.width !== w) this.layer.width = w;
-        if (this.layer.height !== h) this.layer.height = h;
+        if (this.layer.height !== h3) this.layer.height = h3;
         target = this.layer.getContext("2d");
-        target.clearRect(0, 0, w, h);
+        target.clearRect(0, 0, w, h3);
       }
       if (drawing.image) {
         const sw = (drawing.image.naturalWidth || drawing.image.width) / drawing.columns, sh = (drawing.image.naturalHeight || drawing.image.height) / drawing.rows;
-        target.drawImage(drawing.image, drawing.index % drawing.columns * sw, Math.floor(drawing.index / drawing.columns) * sh, sw, sh, x, y, width, height);
-        this.drawEffects(target, { frame, clock, x, y, width, height });
-      } else if (this.fallback) target.drawImage(this.fallback, x, y, width, height);
+        target.drawImage(drawing.image, drawing.index % drawing.columns * sw, Math.floor(drawing.index / drawing.columns) * sh, sw, sh, x3, y3, width, height);
+        this.drawEffects(target, { frame, clock, x: x3, y: y3, width, height });
+      } else if (this.fallback) target.drawImage(this.fallback, x3, y3, width, height);
       if (this.transition) {
         ctx.save();
         ctx.globalAlpha = 1 - blend;
-        ctx.drawImage(this.transition.image, 0, 0, w, h);
+        ctx.drawImage(this.transition.image, 0, 0, w, h3);
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = blend;
         ctx.drawImage(this.layer, 0, 0);
@@ -5611,11 +5620,11 @@
 
   // renderer-modules/desktop-frame-colors.js
   var smooth = (value, low, high) => {
-    const t = Math.max(0, Math.min(1, (value - low) / (high - low)));
-    return t * t * (3 - 2 * t);
+    const t2 = Math.max(0, Math.min(1, (value - low) / (high - low)));
+    return t2 * t2 * (3 - 2 * t2);
   };
   function channelMap(pivot, target) {
-    return Float32Array.from({ length: 256 }, (_, value) => value <= pivot ? value * target / pivot : target + (value - pivot) * (255 - target) / (255 - pivot));
+    return Float32Array.from({ length: 256 }, (_2, value) => value <= pivot ? value * target / pivot : target + (value - pivot) * (255 - target) / (255 - pivot));
   }
   var lookups = /* @__PURE__ */ new Map();
   function correctFramePixels(pixels, width, frameWidth, frameHeight, name, rowStart = 0, rowEnd = frameHeight * 4) {
@@ -5626,14 +5635,14 @@
       frame[material].map((pivot, channel) => channelMap(pivot, desktop_frame_colors_default.target[material][channel]))
     ]))));
     const maps = lookups.get(name);
-    for (let y = rowStart; y < rowEnd; y++) for (let x = 0; x < width; x++) {
-      const offset = (y * width + x) * 4;
+    for (let y3 = rowStart; y3 < rowEnd; y3++) for (let x3 = 0; x3 < width; x3++) {
+      const offset = (y3 * width + x3) * 4;
       if (!pixels[offset + 3]) continue;
-      const r = pixels[offset], g = pixels[offset + 1], b = pixels[offset + 2];
-      const gold = smooth(g - b, 15, 35) * smooth(r - g, 5, 16) * smooth(r, 80, 125);
-      const pink = (1 - gold) * smooth(r - g, 15, 25) * (1 - smooth(Math.abs(g - b), 15, 30)) * smooth(r, 110, 150) * smooth(g, 60, 85);
+      const r3 = pixels[offset], g2 = pixels[offset + 1], b2 = pixels[offset + 2];
+      const gold = smooth(g2 - b2, 15, 35) * smooth(r3 - g2, 5, 16) * smooth(r3, 80, 125);
+      const pink = (1 - gold) * smooth(r3 - g2, 15, 25) * (1 - smooth(Math.abs(g2 - b2), 15, 30)) * smooth(r3, 110, 150) * smooth(g2, 60, 85);
       if (gold + pink < 1e-3) continue;
-      const map = maps[Math.floor(y / frameHeight) * 6 + Math.floor(x / frameWidth)];
+      const map = maps[Math.floor(y3 / frameHeight) * 6 + Math.floor(x3 / frameWidth)];
       for (let channel = 0; channel < 3; channel++) {
         const value = pixels[offset + channel];
         pixels[offset + channel] = Math.round(value + (map.gold[channel][value] - value) * gold + (map.pink[channel][value] - value) * pink);
@@ -5854,7 +5863,7 @@
       const image = new Image();
       image.onload = async () => {
         try {
-          await image.decode();
+          if (image.decode) await image.decode();
           record.image = image;
           imageMetadata.set(image, { name, page: index });
           resolve(image);
@@ -5951,24 +5960,24 @@
     interact(id) {
       return this.replay(id, { finishCurrent: true });
     }
-    hasContinuousEffects() {
-      return this.motion && this.player.id === "cover";
+    hasContinuousEffects(frame) {
+      return this.motion && this.player.id === "cover" && (!frame || frame.elapsed >= 280 && frame.elapsed < 1400);
     }
     drawEffects(context, { frame, clock, x: left, y: top, width, height }) {
-      if (!this.hasContinuousEffects()) return;
+      if (!this.hasContinuousEffects(frame)) return;
       const onset = Math.min(1, Math.max(0, (frame.elapsed - 280) / 180));
       const release = Math.min(1, Math.max(0, (1400 - frame.elapsed) / 200));
       context.save();
-      for (const [index, x] of [0.38, 0.63].entries()) {
+      for (const [index, x3] of [0.38, 0.63].entries()) {
         const phase = ((clock - this.player.started) / 1e3 + index * 0.4) % 1;
-        const y = top + height * (0.4 + phase * 0.15);
+        const y3 = top + height * (0.4 + phase * 0.15);
         const radius = width * 0.013;
         context.globalAlpha = Math.sin(phase * Math.PI) * 0.8 * onset * release;
         context.fillStyle = "#79c7ed";
         context.beginPath();
-        context.moveTo(left + width * x, y - radius * 1.8);
-        context.bezierCurveTo(left + width * x + radius * 2, y, left + width * x + radius, y + radius * 1.5, left + width * x, y + radius * 1.5);
-        context.bezierCurveTo(left + width * x - radius, y + radius * 1.5, left + width * x - radius * 2, y, left + width * x, y - radius * 1.8);
+        context.moveTo(left + width * x3, y3 - radius * 1.8);
+        context.bezierCurveTo(left + width * x3 + radius * 2, y3, left + width * x3 + radius, y3 + radius * 1.5, left + width * x3, y3 + radius * 1.5);
+        context.bezierCurveTo(left + width * x3 - radius, y3 + radius * 1.5, left + width * x3 - radius * 2, y3, left + width * x3, y3 - radius * 1.8);
         context.fill();
       }
       context.restore();
@@ -5998,10 +6007,14 @@
   function currency(code) {
     return { cn: "CNY", hk: "HKD", us: "USD" }[marketForSymbol(code)];
   }
+  var sessionFormats = /* @__PURE__ */ new Map();
   function marketSession(code, now = /* @__PURE__ */ new Date()) {
     const market = marketForSymbol(code);
     const zone = market === "us" ? "America/New_York" : "Asia/Shanghai";
-    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now).map((p) => [p.type, p.value]));
+    if (!sessionFormats.has(zone)) {
+      sessionFormats.set(zone, new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }));
+    }
+    const parts = Object.fromEntries(sessionFormats.get(zone).formatToParts(now).map((p2) => [p2.type, p2.value]));
     const minute = Number(parts.hour) % 24 * 60 + Number(parts.minute);
     if (parts.weekday === "Sat" || parts.weekday === "Sun") return "\u5468\u672B\u4F11\u5E02";
     if (market === "us") return minute >= 570 && minute < 960 ? "\u5E38\u89C4\u4EA4\u6613\u65F6\u6BB5" : "\u5E38\u89C4\u65F6\u6BB5\u5916";
@@ -6020,7 +6033,7 @@
   var numberFormats = /* @__PURE__ */ new Map();
   var priceFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   var hkPriceFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 4 });
-  var localClock = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  var localClock = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, hourCycle: "h23" });
   var receiptClock = new Intl.DateTimeFormat("zh-CN", {
     month: "2-digit",
     day: "2-digit",
@@ -6028,6 +6041,7 @@
     minute: "2-digit",
     second: "2-digit",
     fractionalSecondDigits: 3,
+    hour12: false,
     hourCycle: "h23"
   });
   var sourceClocks = /* @__PURE__ */ new Map();
@@ -6067,6 +6081,7 @@
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
+      hour12: false,
       hourCycle: "h23",
       second: precision === "minute" ? void 0 : "2-digit",
       fractionalSecondDigits: precision === "millisecond" ? 3 : void 0
@@ -6093,6 +6108,8 @@
     return {
       ...health,
       label,
+      provider,
+      stamp,
       session: us ? currentSession + (label && quote.session !== clock.phase ? ` \xB7 \u6700\u8FD1${label}\u62A5\u4EF7` : "") : marketSession(quote.code),
       summary: isPush ? `${prefix}${provider}${label ? " \xB7 " + label : ""}` : `${prefix}${provider} \xB7 ${quoteText}`,
       compact: `${prefix}${custom || quote.fallbackFrom ? provider + " \xB7 " : ""}${quoteText}`,
@@ -6139,10 +6156,10 @@
     const span = max - min || Math.max(1, min * 1e-3);
     context.beginPath();
     samples.forEach((sample, index) => {
-      const x = 5 + index / (samples.length - 1) * (width - 10);
-      const y = max === min ? height / 2 : height - 9 - (sample.price - min) / span * (height - 18);
-      if (index) context.lineTo(x, y);
-      else context.moveTo(x, y);
+      const x3 = 5 + index / (samples.length - 1) * (width - 10);
+      const y3 = max === min ? height / 2 : height - 9 - (sample.price - min) / span * (height - 18);
+      if (index) context.lineTo(x3, y3);
+      else context.moveTo(x3, y3);
     });
     context.stroke();
   }
@@ -6158,6 +6175,7 @@
     refresh: '<path d="M20 10a8 8 0 10-1 7M20 3v7h-7"/>',
     pet: '<path d="M5 9L3 4l6 3m10 2 2-5-6 3M5 11c0-4 14-4 14 0v6c0 6-14 6-14 0zM8 13v1m8-1v1M9 18h6"/>',
     card: '<rect x="3" y="3" width="18" height="16" rx="3"/><path d="M7 7h5M7 12h10M7 22h10"/>',
+    workshop: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 3v7M14 6.5h7"/>',
     search: '<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/>'
   };
   function paintIcons(root = document) {
@@ -6167,15 +6185,20 @@
   }
 
   // niulai-android/web/market-mood.mjs
+  var moodFormats = /* @__PURE__ */ new Map();
   function sessionPhase(code, now) {
     const us = marketForSymbol(code) === "us", hk = marketForSymbol(code) === "hk";
-    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: us ? "America/New_York" : "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(now)).map((p2) => [p2.type, p2.value]));
-    const m = Number(p.hour) % 24 * 60 + Number(p.minute), day = `${p.year}-${p.month}-${p.day}`;
+    const zone = us ? "America/New_York" : "Asia/Shanghai";
+    if (!moodFormats.has(zone)) {
+      moodFormats.set(zone, new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }));
+    }
+    const p2 = Object.fromEntries(moodFormats.get(zone).formatToParts(new Date(now)).map((p3) => [p3.type, p3.value]));
+    const m2 = Number(p2.hour) % 24 * 60 + Number(p2.minute), day = `${p2.year}-${p2.month}-${p2.day}`;
     let phase = "closed";
-    if (p.weekday === "Sat" || p.weekday === "Sun") phase = "weekend";
-    else if (m >= 555 && m < 570) phase = "preopen";
-    else if (!us && m >= (hk ? 720 : 690) && m < 780) phase = "lunch";
-    else if (m >= 570 && m < (us || hk ? 960 : 900)) phase = m < 573 ? "opening" : "trading";
+    if (p2.weekday === "Sat" || p2.weekday === "Sun") phase = "weekend";
+    else if (m2 >= 555 && m2 < 570) phase = "preopen";
+    else if (!us && m2 >= (hk ? 720 : 690) && m2 < 780) phase = "lunch";
+    else if (m2 >= 570 && m2 < (us || hk ? 960 : 900)) phase = m2 < 573 ? "opening" : "trading";
     return { phase, key: day + ":" + phase };
   }
   var MarketMood = class {
@@ -6204,14 +6227,14 @@
       else if (!valid) next = "loading";
       else {
         const fresh = q.received > this.lastSample;
-        this.samples = this.samples.filter((s) => now - s.at <= 9e4);
+        this.samples = this.samples.filter((s2) => now - s2.at <= 9e4);
         if (fresh) {
           this.samples.push({ at: q.received, price: q.price });
           this.lastSample = q.received;
           if (this.samples.length > 24) this.samples.shift();
         }
         const a = this.samples, first = a[0], span = first ? now - first.at : 0, base = first?.price || q.price;
-        const min = a.reduce((v, s) => Math.min(v, s.price), q.price), max = a.reduce((v, s) => Math.max(v, s.price), q.price);
+        const min = a.reduce((v3, s2) => Math.min(v3, s2.price), q.price), max = a.reduce((v3, s2) => Math.max(v3, s2.price), q.price);
         const move = (q.price / base - 1) * 100, fromLow = (q.price / min - 1) * 100, fromHigh = (q.price / max - 1) * 100;
         if (a.length >= 3 && span >= 1e4 && (min / base - 1) * 100 <= -0.5 && fromLow >= 0.45) next = "rebound";
         else if (a.length >= 3 && span >= 1e4 && (max / base - 1) * 100 >= 0.5 && fromHigh <= -0.45) next = "pullback";
@@ -6242,20 +6265,22 @@
       const now = performance.now();
       if (now - this.lastPlayed < 480) return;
       this.lastPlayed = now;
+      const epoch = this.epoch || 0;
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       this.context ??= new AudioContext();
       const context = this.context;
       await context.resume();
+      if (epoch !== (this.epoch || 0)) return;
       this.loading ??= fetch(this.url).then((response) => {
         if (!response.ok) throw new Error("\u58F0\u97F3\u52A0\u8F7D\u5931\u8D25");
         return response.arrayBuffer();
       }).then((buffer2) => context.decodeAudioData(buffer2)).catch((error) => {
         this.loading = null;
+        this.lastPlayed = -Infinity;
         throw error;
       });
-      const epoch = this.epoch;
       const buffer = await this.loading;
-      if (epoch !== this.epoch) return;
+      if (epoch !== (this.epoch || 0)) return;
       for (const voice3 of this.sources) voice3.gain.gain.setTargetAtTime(this.volume * 0.4, context.currentTime, 0.02);
       if (this.sources.size >= 2) this.sources.values().next().value.source.stop();
       const source = context.createBufferSource(), gain = context.createGain();
@@ -6281,6 +6306,13 @@
         }
       }
       this.sources.clear();
+      if (this.context && this.context.state === "running") {
+        try {
+          this.context.suspend().catch(() => {
+          });
+        } catch {
+        }
+      }
     }
   };
 
@@ -6406,7 +6438,7 @@
         if (!impulse) continue;
         for (const [key, amount2] of Object.entries(impulse)) values[key] = clamp(values[key] + amount2);
       }
-      this.state.mood = Object.entries(values).sort((a, b) => b[1] - a[1])[0][0];
+      this.state.mood = Object.entries(values).sort((a, b2) => b2[1] - a[1])[0][0];
       this.state.updatedAt = this.now();
       return this.snapshot();
     }
@@ -6756,7 +6788,7 @@
     marketGroup.setAttribute("role", "group");
     marketGroup.setAttribute("aria-labelledby", marketLabel.id);
     marketGroup.append(marketLabel);
-    const markets = [];
+    const markets2 = [];
     for (const [id, label] of [["cn", "A \u80A1"], ["hk", "\u6E2F\u80A1"], ["us", "\u7F8E\u80A1"]]) {
       const row = element("label"), control = document.createElement("input");
       control.type = "checkbox";
@@ -6764,7 +6796,7 @@
       control.checked = config.markets.includes(id);
       row.append(control, label);
       marketGroup.append(row);
-      markets.push(control);
+      markets2.push(control);
     }
     connection.append(marketGroup, element("p", "\u6240\u9009\u5E02\u573A\u4F7F\u7528\u81EA\u6709\u63A5\u53E3\uFF0C\u5176\u4F59\u5E02\u573A\u7EE7\u7EED\u4F7F\u7528\u516C\u5171\u884C\u60C5\u3002", "footnote"));
     const connectionGrid = element("div", "", "source-grid");
@@ -6860,7 +6892,7 @@
       return {
         ...Object.fromEntries(Object.entries(controls).filter(([key]) => !key.startsWith("field-")).map(([key, control]) => [key, control.value])),
         fields: Object.fromEntries(Object.keys(labels).map((key) => [key, controls["field-" + key].value])),
-        markets: markets.filter((control) => control.checked).map((control) => control.value),
+        markets: markets2.filter((control) => control.checked).map((control) => control.value),
         fallback: fallbackInput.checked,
         testCode: import_market_symbols3.default.normalizeMarketSymbol(controls.testCode.value)
       };
@@ -6869,7 +6901,7 @@
     async function run(task) {
       if (working) return;
       working = true;
-      for (const button of actions.querySelectorAll("button")) button.disabled = true;
+      for (const button2 of actions.querySelectorAll("button")) button2.disabled = true;
       status.textContent = "\u6B63\u5728\u5904\u7406\u2026";
       try {
         await task();
@@ -6878,18 +6910,18 @@
         else toast2(error.message);
       } finally {
         working = false;
-        for (const button of actions.querySelectorAll("button")) button.disabled = false;
+        for (const button2 of actions.querySelectorAll("button")) button2.disabled = false;
       }
     }
     test.onclick = () => run(async () => {
       const config2 = payload();
       const result = await api2.quoteSource("test", config2);
       const presentation = quotePresentation(result, Number(config2.interval));
-      const percent2 = Number.isFinite(result.quote.changePct) ? signed(result.quote.changePct) + "%" : "\u6DA8\u8DCC\u5E45\u672A\u63D0\u4F9B";
+      const percent3 = Number.isFinite(result.quote.changePct) ? signed(result.quote.changePct) + "%" : "\u6DA8\u8DCC\u5E45\u672A\u63D0\u4F9B";
       const book = result.quote.details?.book;
       const series = result.series ? result.series.bars ? " \xB7 \u65E5 K " + result.series.bars + " \u6839" : " \xB7 \u8D70\u52BF\uFF1A" + result.series.error : "";
       const stream = result.stream?.error ? `\u63A8\u9001\u6D4B\u8BD5\u5931\u8D25 \xB7 ${result.stream.error}` : result.stream ? ["\u63A8\u9001\u5DF2\u6536\u5230", result.stream.symbol, sourceReceiptTiming(result.stream.latencyMs)].filter(Boolean).join(" \xB7 ") : "";
-      status.textContent = `\u8FDE\u63A5\u6210\u529F \xB7 ${result.quote.name} ${fmt(result.quote.price)} \xB7 ${percent2} \xB7 ${presentation.summary}` + (book ? ` \xB7 \u4E70 ${book.bids.length} \u6863 / \u5356 ${book.asks.length} \u6863` : "") + series + (stream ? ` \xB7 ${stream}` : "");
+      status.textContent = `\u8FDE\u63A5\u6210\u529F \xB7 ${result.quote.name} ${fmt(result.quote.price)} \xB7 ${percent3} \xB7 ${presentation.summary}` + (book ? ` \xB7 \u4E70 ${book.bids.length} \u6863 / \u5356 ${book.asks.length} \u6863` : "") + series + (stream ? ` \xB7 ${stream}` : "");
     });
     form.onsubmit = (event) => {
       event.preventDefault();
@@ -6931,9 +6963,9 @@
       const volume2 = values[4] === "" || values[4] == null ? NaN : Number(values[4]);
       unique.set(date, { date, open, close, high, low, volume: Number.isFinite(volume2) && volume2 >= 0 ? volume2 : null });
     }
-    const bars = [...unique.values()].sort((a, b) => a.date.localeCompare(b.date));
+    const bars = [...unique.values()].sort((a, b2) => a.date.localeCompare(b2.date));
     const exchangeSymbol = data2.qt?.[symbol]?.[2];
-    const resolved = symbol.startsWith("us") && typeof exchangeSymbol === "string" && /^[A-Z][A-Z0-9.-]{0,20}\.(?:OQ|N|AMEX)$/.test(exchangeSymbol) ? "us" + exchangeSymbol : symbol;
+    const resolved = symbol.startsWith("us") && typeof exchangeSymbol === "string" && /^[A-Z][A-Z0-9.-]{0,20}\.(?:OQ|O|N|A|AMEX|PS|K)$/.test(exchangeSymbol) ? "us" + exchangeSymbol : symbol;
     return { bars, adjusted, resolved, volumeUnit: /^(sh|sz)/.test(symbol) ? "\u624B" : "\u80A1" };
   }
   async function loadChart(request, code, period) {
@@ -6964,40 +6996,80 @@
 
   // renderer-modules/market-minutes.js
   var minuteText = (minute) => String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
-  function drawMinuteChart(ctx, width, height, result, selected, color) {
+  function drawMinuteChart(ctx, width, height, result, selected, color, showVolume = true) {
+    if (width < 96 || height < 94) return null;
     const { points, start, end, lunch, previousClose } = result;
-    const left = 8, plotWidth = Math.max(20, width - left - 77);
-    const top = 12, bottom = height - 82, volumeTop = height - 59, volumeBottom = height - 22;
-    const x = (minute) => left + (minute - start) / Math.max(1, end - start) * plotWidth;
     const prices = points.map((point2) => point2.price);
     const lo = Math.min(...prices), hi = Math.max(...prices);
     const center = previousClose ?? (hi + lo) / 2;
     const spread = Math.max(center - lo, hi - center, center * 1e-3, 1e-3) * 1.08;
     const tickDigits = spread < 0.05 ? 4 : spread < 0.5 ? 3 : 2;
-    const y = (value) => bottom - (value - (center - spread)) / (2 * spread) * (bottom - top);
     const accent = color("--blue"), muted = color("--muted");
-    ctx.font = "10px system-ui, sans-serif";
+    const axis = color("--chart-axis"), grid = color("--chart-grid"), crosshair = color("--chart-crosshair");
+    const point = points[selected ?? points.length - 1];
+    const ticks = [-2, -1, 0, 1, 2].map((step) => center + step * spread / 2);
+    const maxVolume = showVolume ? Math.max(0, ...points.map((point2) => point2.volume || 0)) : 0;
+    const volumeLabel = maxVolume ? compactVolume(maxVolume) : "";
+    const markerPrice = fmt(point.price, tickDigits);
+    const labels = [volumeLabel, markerPrice, ...ticks.map((value) => fmt(value, tickDigits))];
+    ctx.save();
+    ctx.font = '11px "Cascadia Mono", "SFMono-Regular", Consolas, monospace';
     ctx.textBaseline = "middle";
-    for (let step = -2; step <= 2; step++) {
-      const value = center + step * spread / 2, py2 = y(value);
-      ctx.strokeStyle = step === 0 && previousClose ? muted : color("--line");
-      ctx.setLineDash(step === 0 && previousClose ? [4, 4] : []);
+    const gutter = Math.min(Math.ceil(Math.max(...labels.map((label) => ctx.measureText(label).width))) + 15, width - 21);
+    const left = 5, right = width - gutter, plotWidth = right - left, top = 7;
+    const volumeBottom = height - 25;
+    const volumeTop = volumeBottom - Math.max(27, Math.min(84, Math.round(height * 0.16)));
+    const bottom = showVolume ? volumeTop - 7 : volumeBottom;
+    const x3 = (minute) => left + (minute - start) / Math.max(1, end - start) * plotWidth;
+    const y3 = (value) => bottom - (value - (center - spread)) / (2 * spread) * (bottom - top);
+    const line2 = (stroke, x1, y1, x22, y22) => {
+      ctx.strokeStyle = stroke;
       ctx.beginPath();
-      ctx.moveTo(left, py2);
-      ctx.lineTo(left + plotWidth, py2);
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x22, y22);
       ctx.stroke();
-      ctx.fillStyle = muted;
-      ctx.fillText(fmt(value, tickDigits), left + plotWidth + 7, py2);
+    };
+    const pill2 = (label, x4, y4, width2) => {
+      ctx.fillStyle = color("--chart-badge");
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") ctx.roundRect(x4, y4, width2, 18, 3);
+      else ctx.rect(x4, y4, width2, 18);
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.fillStyle = color("--chart-badge-text");
+      ctx.fillText(label, x4 + width2 / 2, y4 + 9, width2 - 4);
+    };
+    ctx.fillStyle = color("--chart-price-fill");
+    ctx.fillRect(0, 0, width, height);
+    if (showVolume) {
+      ctx.fillStyle = color("--chart-volume-fill");
+      ctx.fillRect(0, volumeTop - 4, width, volumeBottom - volumeTop + 4);
     }
-    ctx.setLineDash([]);
     if (lunch) {
       ctx.fillStyle = color("--soft");
-      ctx.fillRect(x(lunch[0]), top, x(lunch[1]) - x(lunch[0]), bottom - top);
-      ctx.fillStyle = muted;
-      ctx.textAlign = "center";
-      ctx.fillText("\u5348\u4F11", (x(lunch[0]) + x(lunch[1])) / 2, bottom - 10);
-      ctx.textAlign = "left";
+      ctx.fillRect(x3(lunch[0]), top, x3(lunch[1]) - x3(lunch[0]), bottom - top);
+      if (x3(lunch[1]) - x3(lunch[0]) > 36) {
+        ctx.fillStyle = muted;
+        ctx.textAlign = "center";
+        ctx.fillText("\u5348\u4F11", (x3(lunch[0]) + x3(lunch[1])) / 2, bottom - 11);
+      }
     }
+    const markerY = y3(point.price);
+    const pillTop = Math.max(top, Math.min(bottom - 18, markerY - 9));
+    ctx.lineWidth = 1;
+    ctx.textAlign = "right";
+    for (const [index, value] of ticks.entries()) {
+      const py2 = y3(value);
+      const baseline = index === 2 && previousClose;
+      ctx.setLineDash(baseline ? [3, 4] : []);
+      line2(baseline ? crosshair : grid, left, py2, right, py2);
+      if (Math.abs(py2 - (pillTop + 9)) > 16) {
+        ctx.fillStyle = muted;
+        ctx.fillText(fmt(value, tickDigits), width - 5, py2, gutter - 6);
+      }
+    }
+    ctx.setLineDash([]);
+    line2(axis, left, showVolume ? volumeTop - 4 : bottom, right, showVolume ? volumeTop - 4 : bottom);
     const segments = [[points[0]]];
     for (let index = 1; index < points.length; index++) {
       const point2 = points[index];
@@ -7012,77 +7084,944 @@
       if (segment.length === 1) {
         ctx.fillStyle = accent;
         ctx.beginPath();
-        ctx.arc(x(first.minute), y(first.price), 1.8, 0, Math.PI * 2);
+        ctx.arc(x3(first.minute), y3(first.price), 1.8, 0, Math.PI * 2);
         ctx.fill();
         continue;
       }
       ctx.beginPath();
-      ctx.moveTo(x(first.minute), y(first.price));
-      for (const point2 of segment.slice(1)) ctx.lineTo(x(point2.minute), y(point2.price));
+      ctx.moveTo(x3(first.minute), y3(first.price));
+      for (const point2 of segment.slice(1)) ctx.lineTo(x3(point2.minute), y3(point2.price));
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.6;
       ctx.stroke();
-      ctx.lineTo(x(last.minute), bottom);
-      ctx.lineTo(x(first.minute), bottom);
+      ctx.lineTo(x3(last.minute), bottom);
+      ctx.lineTo(x3(first.minute), bottom);
       ctx.closePath();
       ctx.fillStyle = gradient;
       ctx.fill();
     }
-    const maxVolume = Math.max(0, ...points.map((point2) => point2.volume || 0));
-    const barWidth = Math.max(1, plotWidth / (end - start) * 0.74);
-    ctx.fillStyle = muted;
-    ctx.fillText("\u6210\u4EA4\u91CF", left, volumeTop - 9);
+    const barWidth = Math.max(1, plotWidth / Math.max(1, end - start) * 0.74);
     if (maxVolume) {
-      ctx.fillText(compactVolume(maxVolume), left + plotWidth + 7, volumeTop);
+      ctx.fillStyle = muted;
+      ctx.textAlign = "right";
+      ctx.fillText(volumeLabel, width - 5, volumeTop + 7, gutter - 6);
+      ctx.fillText("0", width - 5, volumeBottom - 1);
       ctx.fillStyle = accent;
-      ctx.globalAlpha = 0.5;
+      ctx.globalAlpha = 0.43;
       for (const point2 of points) {
         if (point2.volume > 0) {
           const height2 = Math.max(1, point2.volume / maxVolume * (volumeBottom - volumeTop));
-          ctx.fillRect(x(point2.minute) - barWidth / 2, volumeBottom - height2, barWidth, height2);
+          ctx.fillRect(x3(point2.minute) - barWidth / 2, volumeBottom - height2, barWidth, height2);
         }
       }
       ctx.globalAlpha = 1;
     }
-    const point = points[selected ?? points.length - 1];
-    const px = x(point.minute), py = y(point.price);
+    if (showVolume) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = color("--chart-volume-fill");
+      ctx.fillRect(left + 2, volumeTop + 3, 43, 15);
+      ctx.fillStyle = muted;
+      ctx.fillText("\u6210\u4EA4\u91CF", left + 5, volumeTop + 11);
+    }
+    const px = x3(point.minute), py = y3(point.price);
     if (selected !== null) {
-      ctx.strokeStyle = muted;
       ctx.lineWidth = 1;
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.moveTo(px, top);
-      ctx.lineTo(px, volumeBottom);
-      ctx.moveTo(left, py);
-      ctx.lineTo(left + plotWidth, py);
-      ctx.stroke();
+      ctx.setLineDash([3, 4]);
+      line2(crosshair, px, top, px, bottom);
+      if (showVolume) line2(crosshair, px, volumeTop, px, volumeBottom);
+      line2(crosshair, left, py, right, py);
       ctx.setLineDash([]);
     }
     ctx.fillStyle = accent;
     ctx.beginPath();
     ctx.arc(px, py, 3, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = muted;
-    ctx.fillText(minuteText(start), left, height - 7);
-    ctx.textAlign = "center";
+    pill2(markerPrice, right + 3, pillTop, gutter - 5);
+    const timeY = height - 12;
+    const hoverTime = selected === null ? null : minuteText(point.minute);
+    const hoverWidth = hoverTime ? ctx.measureText(hoverTime).width + 13 : 0;
+    const hoverLeft = Math.max(left, Math.min(right - hoverWidth, px - hoverWidth / 2));
+    const timeTick = (label, center2) => {
+      const width2 = ctx.measureText(label).width;
+      if (hoverTime && center2 + width2 / 2 > hoverLeft - 8 && center2 - width2 / 2 < hoverLeft + hoverWidth + 8) return;
+      ctx.fillStyle = muted;
+      ctx.textAlign = "center";
+      ctx.fillText(label, center2, timeY);
+    };
+    const firstTime = minuteText(start), lastTime = minuteText(end);
+    timeTick(firstTime, left + ctx.measureText(firstTime).width / 2);
+    if (plotWidth > 75) timeTick(lastTime, right - ctx.measureText(lastTime).width / 2);
     const midday = lunch ? Math.floor((lunch[0] + lunch[1]) / 2) : 720;
-    if (midday > start && midday < end) ctx.fillText(lunch ? minuteText(lunch[0]) + " / " + minuteText(lunch[1]) : minuteText(midday), x(midday), height - 7);
-    ctx.textAlign = "right";
-    ctx.fillText(minuteText(end), left + plotWidth, height - 7);
+    if (plotWidth > 210 && midday > start && midday < end) timeTick(lunch ? minuteText(lunch[0]) + " / " + minuteText(lunch[1]) : minuteText(midday), x3(midday));
+    if (hoverTime && hoverWidth <= plotWidth) pill2(hoverTime, hoverLeft, timeY - 9, hoverWidth);
+    ctx.restore();
     return { width, nearest(pointer) {
       let nearest = 0;
       for (let index = 1; index < points.length; index++) {
-        if (Math.abs(x(points[index].minute) - pointer) < Math.abs(x(points[nearest].minute) - pointer)) nearest = index;
+        if (Math.abs(x3(points[index].minute) - pointer) < Math.abs(x3(points[nearest].minute) - pointer)) nearest = index;
       }
       return nearest;
     } };
   }
 
+  // renderer-modules/market-price-scale.js
+  var identity = (value) => value;
+  function niceStep(value) {
+    const magnitude = 10 ** Math.floor(Math.log10(value));
+    if (!(magnitude > 0)) return value;
+    const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * magnitude >= value);
+    return (step || 10) * magnitude;
+  }
+  function decimals(step) {
+    if (!(step > 0)) return 2;
+    const exponent = Math.floor(Math.log10(step) + 1e-10);
+    const fractionalStep = Math.abs(step / 10 ** exponent - 2.5) < 1e-6;
+    return Math.max(0, -exponent + Number(fractionalStep));
+  }
+  function regularDomain(low, high, intervals, preserveNonnegative) {
+    const range = high - low;
+    const pad = range ? range * 0.07 : Math.max(Math.abs(high) * 1e-3, 1e-8);
+    const lower = preserveNonnegative && low >= 0 ? Math.max(0, low - pad) : low - pad;
+    const upper = high + pad;
+    const step = niceStep((upper - lower) / intervals);
+    const first = Math.floor(lower / step), last = Math.ceil(upper / step);
+    const ticks = Array.from({ length: last - first + 1 }, (_2, index) => (first + index) * step);
+    return { min: ticks[0], max: ticks[ticks.length - 1], ticks, digits: decimals(step) };
+  }
+  var logMin = Math.log10(Number.MIN_VALUE);
+  var logMax = Math.log10(Number.MAX_VALUE);
+  var inverseLog = (value) => Math.max(Number.MIN_VALUE, Math.min(Number.MAX_VALUE, 10 ** value));
+  function logarithmicDomain(low, high, intervals) {
+    const pad = Math.max((high - low) * 0.075, 1e-3);
+    const min = Math.max(logMin, low - pad), max = Math.min(logMax, high + pad);
+    const preferred = [];
+    for (let exponent = Math.floor(min); exponent <= Math.ceil(max); exponent++) {
+      for (const factor of [1, 2, 5]) {
+        const candidate = exponent + Math.log10(factor);
+        if (candidate >= min && candidate <= max) preferred.push(candidate);
+      }
+    }
+    if (max - min < 0.5 || preferred.length < 3) {
+      const floor = inverseLog(min), ceiling = inverseLog(max);
+      const step = niceStep((ceiling - floor) / intervals);
+      const first = Math.ceil(floor / step), last = Math.floor(ceiling / step);
+      const ticks2 = Array.from({ length: last - first + 1 }, (_2, index) => Math.log10((first + index) * step));
+      return { min, max, ticks: ticks2, digits: decimals(step) };
+    }
+    const spacing = (max - min) / intervals;
+    const ticks = [];
+    for (let index = 0; index <= intervals; index++) {
+      const target = min + spacing * index;
+      const nearest = preferred.reduce((best, value) => Math.abs(value - target) < Math.abs(best - target) ? value : best, Infinity);
+      if (Number.isFinite(nearest) && Math.abs(nearest - target) <= spacing * 0.57 && (!ticks.length || nearest - ticks[ticks.length - 1] >= spacing * 0.57)) ticks.push(nearest);
+    }
+    return { min, max, ticks, digits: Math.max(0, -Math.floor(min)) };
+  }
+  function createPriceScale(values, { mode, referencePrice, top, bottom, intervals }) {
+    let low = Infinity, high = -Infinity;
+    for (const value of values) {
+      if (!Number.isFinite(value)) continue;
+      low = Math.min(low, value);
+      high = Math.max(high, value);
+    }
+    if (!Number.isFinite(low) || !Number.isFinite(high)) return null;
+    const relative = (value) => (value - referencePrice) / referencePrice * 100;
+    const validReference = mode !== "percent" || Number.isFinite(referencePrice) && referencePrice > 0 && Number.isFinite(relative(high) - relative(low));
+    const fallback = mode === "log" && low <= 0 ? "nonpositive-log" : !validReference ? "invalid-reference" : null;
+    const effectiveMode = !fallback && (mode === "log" || mode === "percent") ? mode : "linear";
+    let transform = identity, inverse = identity;
+    if (effectiveMode === "log") {
+      transform = Math.log10;
+      inverse = inverseLog;
+    } else if (effectiveMode === "percent") {
+      transform = relative;
+      inverse = (value) => referencePrice + referencePrice * (value / 100);
+    }
+    const min = transform(low), max = transform(high);
+    const domain = effectiveMode === "log" ? logarithmicDomain(min, max, intervals) : regularDomain(min, max, intervals, effectiveMode === "linear");
+    const project = (value) => bottom - (value - domain.min) / (domain.max - domain.min) * (bottom - top);
+    const displayValue = effectiveMode === "percent" ? transform : identity;
+    return {
+      effectiveMode,
+      fallback,
+      digits: domain.digits,
+      displayValue,
+      ticks: domain.ticks.map((value) => ({ displayed: effectiveMode === "percent" ? value : inverse(value), y: project(value) })),
+      priceY(price) {
+        if (!Number.isFinite(price)) return null;
+        const value = transform(price);
+        return Number.isFinite(value) ? project(value) : null;
+      },
+      priceAt(pointerY) {
+        return inverse(domain.max - (pointerY - top) / (bottom - top) * (domain.max - domain.min));
+      }
+    };
+  }
+
+  // renderer-modules/market-candles.js
+  var axisFont = '11px "Cascadia Mono", "SFMono-Regular", Consolas, monospace';
+  var axisGap = 7;
+  var pillHeight = 17;
+  var clamp2 = (value, min, max) => Math.max(min, Math.min(value, max));
+  function line(ctx, color, x1, y1, x22, y22) {
+    ctx.beginPath();
+    ctx.strokeStyle = color;
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x22, y22);
+    ctx.stroke();
+  }
+  function pill(ctx, box, label, fill, ink, opacity = 1) {
+    ctx.save();
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") ctx.roundRect(box.x, box.y, box.width, pillHeight, 3);
+    else ctx.rect(box.x, box.y, box.width, pillHeight);
+    ctx.fillStyle = fill;
+    ctx.globalAlpha *= opacity;
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = ink;
+    ctx.textAlign = "center";
+    ctx.fillText(label, box.x + box.width / 2, box.y + pillHeight / 2);
+  }
+  function paintLevelLabels(ctx, levels, { left, right, top, bottom, fill, color }) {
+    if (!levels.length) return;
+    const padding = 10, x3 = left + 7;
+    const maxText = Math.min(144, (right - left) * 0.38) - padding;
+    if (maxText < 16) return;
+    const minCenter = top + pillHeight / 2 + 1, maxCenter = bottom - pillHeight / 2 - 1;
+    if (maxCenter < minCenter) return;
+    const labels = [];
+    for (const level of levels) {
+      const target = clamp2(level.y, minCenter, maxCenter);
+      const candidates = [target, target - 12, target + 12, target - 20, target + 20, target - 29, target + 29];
+      const center = candidates.find((candidate) => candidate >= minCenter && candidate <= maxCenter && labels.every((placed) => Math.abs(placed - candidate) >= pillHeight + 2));
+      if (!Number.isFinite(center)) continue;
+      const characters = Array.from(level.label).slice(0, 50);
+      let text = characters.join("");
+      while (characters.length > 1 && ctx.measureText(text).width > maxText) {
+        characters.pop();
+        text = characters.join("") + "\u2026";
+      }
+      const width = ctx.measureText(text).width;
+      if (width > maxText) continue;
+      if (Math.abs(center - level.y) > 1) {
+        ctx.save();
+        ctx.globalAlpha = 0.68;
+        line(ctx, color, left + 2, level.y, x3, center);
+        ctx.restore();
+      }
+      pill(ctx, { x: x3, y: center - pillHeight / 2, width: width + padding }, text, fill, color);
+      labels.push(center);
+    }
+  }
+  function dateTicks(ctx, visible, left, right, x3) {
+    const intervals = clamp2(Math.floor((right - left) / 109), 1, 5);
+    const last = visible.length - 1;
+    const includeYear = visible[0].date.slice(0, 4) !== visible[last].date.slice(0, 4);
+    const monthStarts = [];
+    for (let index = 1; index < last; index++) {
+      if (visible[index].date.slice(0, 7) !== visible[index - 1].date.slice(0, 7)) monthStarts.push(index);
+    }
+    const indices = [last, 0];
+    const gap = last / intervals;
+    for (let index = 1; index < intervals; index++) {
+      const nominal = index * gap;
+      let nearest = Math.round(nominal), distance = gap * 0.29;
+      for (const monthStart of monthStarts) {
+        const delta = Math.abs(monthStart - nominal);
+        if (delta >= distance) continue;
+        nearest = monthStart;
+        distance = delta;
+      }
+      indices.push(nearest);
+    }
+    const ticks = [];
+    for (const index of new Set(indices)) {
+      const date = visible[index].date;
+      const label = includeYear ? date : date.slice(5);
+      const width = ctx.measureText(label).width;
+      const center = clamp2(x3(index), left + width / 2, right - width / 2);
+      if (width > right - left || ticks.some((tick) => Math.abs(center - tick.center) < (width + tick.width) / 2 + 11)) continue;
+      ticks.push({ center, width, label, at: x3(index), interior: index > 0 && index < last });
+    }
+    return ticks;
+  }
+  function drawCandles(ctx, {
+    width,
+    height,
+    bars,
+    start,
+    count,
+    hover,
+    averages = [],
+    averageColors = [],
+    colors,
+    formatPrice,
+    formatMark,
+    formatVolume,
+    volumeUnit,
+    minPriceDigits = 2,
+    measurement = null,
+    showVolume = true,
+    scaleMode = "linear",
+    referencePrice,
+    pointerY = null,
+    priceLevels = []
+  }) {
+    const visible = bars.slice(start, start + count), size = visible.length;
+    if (!size || width < 96 || height < 94) return null;
+    const { ink, muted, grid, rise, fall, surface } = colors;
+    const axis = colors.axis || grid, neutral = colors.neutral || muted;
+    const crosshair = colors.crosshair || muted;
+    const priceFill = colors.priceFill || surface, volumeFill = colors.volumeFill || surface;
+    const nextVolumeHeight = clamp2(Math.round(height * 0.16), 28, 126);
+    const top = 7, left = 5;
+    const axisBottom = height - 25;
+    const volumeBottom = showVolume ? axisBottom : null;
+    const volumeTop = showVolume ? Math.max(top + 20, axisBottom - nextVolumeHeight) : null;
+    const bottom = showVolume ? Math.max(top + 7, volumeTop - 7) : axisBottom;
+    const scaleValues = [];
+    for (const bar of visible) scaleValues.push(bar.low, bar.high);
+    for (const series of averages) scaleValues.push(...series.slice(start, start + size));
+    const scale = createPriceScale(scaleValues, {
+      mode: scaleMode,
+      referencePrice,
+      top,
+      bottom,
+      intervals: clamp2(Math.round((bottom - top) / 63), 2, 6)
+    });
+    if (!scale) return null;
+    const { priceY: y3, displayValue, effectiveMode, fallback } = scale;
+    const isPercent = effectiveMode === "percent";
+    const digits = Math.min(8, Math.max(scale.digits, minPriceDigits));
+    const selected = hover == null ? null : clamp2(hover - start, 0, size - 1);
+    const selectedBar = selected === null ? null : visible[selected];
+    const cursorFromPointer = Boolean(selectedBar && Number.isFinite(pointerY) && pointerY >= top && pointerY <= bottom);
+    const cursorPrice = cursorFromPointer ? scale.priceAt(pointerY) : selectedBar?.close ?? null;
+    const lastBar = visible[size - 1];
+    const hasVolume = showVolume && visible.some((bar) => Number.isFinite(bar.volume) && bar.volume >= 0);
+    const rawVolume = hasVolume ? Math.max(0, ...visible.map((bar) => Number.isFinite(bar.volume) ? bar.volume : 0)) : 0;
+    const maxVolume = rawVolume > 0 ? niceStep(rawVolume) : 0;
+    const candleColor = (bar) => bar.close > bar.open ? rise : bar.close < bar.open ? fall : neutral;
+    ctx.save();
+    ctx.font = axisFont;
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 1;
+    const labelWidth = Math.min(132, width * 0.42);
+    const priceLabel = (value, mark = false) => {
+      const small = value !== 0 && Math.abs(value) < 10 ** -digits / 2;
+      const sign = value < 0 ? "\u2212" : value > 0 ? "+" : "";
+      const magnitude = isPercent ? Math.abs(value) : value;
+      const numericLabel = mark && !isPercent && formatMark && digits <= 4 ? formatMark(value) : formatPrice(magnitude, digits);
+      const label = isPercent ? sign + numericLabel + "%" : numericLabel;
+      if (!small && ctx.measureText(label).width <= labelWidth) return label;
+      return isPercent ? sign + magnitude.toExponential(1) + "%" : magnitude.toExponential(1);
+    };
+    const ticks = scale.ticks.map((tick) => ({ ...tick, label: priceLabel(tick.displayed) }));
+    const volumeLabel = maxVolume ? formatVolume(maxVolume) : hasVolume ? "0" : "";
+    const latestLabel = priceLabel(displayValue(lastBar.close), true);
+    const selectedLabel = selectedBar ? priceLabel(displayValue(cursorPrice), true) : "";
+    const outerLabels = [top, bottom].map((edge) => priceLabel(displayValue(scale.priceAt(edge)), true));
+    const rightLabels = [...ticks.map((tick) => tick.label), ...outerLabels, volumeLabel, latestLabel, selectedLabel];
+    const gutter = Math.min(Math.max(26, Math.ceil(Math.max(...rightLabels.map((label) => ctx.measureText(label).width))) + 15), width - left - 15);
+    const right = width - gutter, plotWidth = right - left, step = plotWidth / size;
+    const x3 = (index) => left + (index + 0.5) * step;
+    const insidePrice = (pointerX, pointerY2) => Number.isFinite(pointerX) && Number.isFinite(pointerY2) && pointerX >= left && pointerX <= right && pointerY2 >= top && pointerY2 <= bottom;
+    const levels = [];
+    const levelColor = colors.level || crosshair;
+    for (const level of Array.isArray(priceLevels) ? priceLevels : []) {
+      const levelY = y3(level?.price);
+      if (!insidePrice(left, levelY)) continue;
+      const name = typeof level.label === "string" ? level.label.replace(/\s+/gu, " ").trim() : "";
+      levels.push({ y: levelY, label: name || priceLabel(displayValue(level.price), true) });
+    }
+    levels.sort((first, second) => first.y - second.y);
+    const dateY = height - 12;
+    const dates = dateTicks(ctx, visible, left, right, x3);
+    const volumeLabelText = hasVolume ? "\u6210\u4EA4\u91CF" + (volumeUnit ? " / " + volumeUnit : "") : "\u6682\u65E0\u6210\u4EA4\u91CF";
+    const showVolumeLabel = showVolume && ctx.measureText(volumeLabelText).width + 12 <= plotWidth;
+    const volumeInset = showVolumeLabel ? 13 : 0;
+    const endpoints = measurement ? [.../* @__PURE__ */ new Set([measurement.anchor, measurement.end])] : [];
+    const validMeasurement = endpoints.every((index) => Number.isInteger(index) && index >= 0 && index < bars.length);
+    if (!validMeasurement) endpoints.length = 0;
+    endpoints.sort((a, b2) => a - b2);
+    const [measureFirst, measureLast = measureFirst] = endpoints;
+    const visibleEndpoints = endpoints.filter((index) => index >= start && index < start + size);
+    const measurementColor = colors.measurement || crosshair;
+    ctx.fillStyle = priceFill;
+    ctx.fillRect(0, 0, width, height);
+    if (showVolume) {
+      ctx.save();
+      ctx.globalAlpha = 0.52;
+      ctx.fillStyle = volumeFill;
+      ctx.fillRect(0, volumeTop - 4, width, volumeBottom - volumeTop + 4);
+      ctx.restore();
+    }
+    if (measureFirst < measureLast && measureFirst < start + size && measureLast >= start) {
+      const rangeLeft = Math.max(left, x3(measureFirst - start));
+      const rangeRight = Math.min(right, x3(measureLast - start));
+      ctx.save();
+      ctx.fillStyle = measurementColor;
+      ctx.globalAlpha = 0.13;
+      ctx.fillRect(rangeLeft, top, rangeRight - rangeLeft, bottom - top);
+      ctx.globalAlpha = 0.09;
+      if (showVolume) ctx.fillRect(rangeLeft, volumeTop, rangeRight - rangeLeft, volumeBottom - volumeTop);
+      ctx.restore();
+    }
+    if (selected !== null && colors.selection) {
+      ctx.fillStyle = colors.selection;
+      const width2 = Math.max(1, step);
+      ctx.fillRect(x3(selected) - width2 / 2, top, width2, bottom - top);
+      if (showVolume) ctx.fillRect(x3(selected) - width2 / 2, volumeTop, width2, volumeBottom - volumeTop);
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.88;
+    for (const tick of ticks) {
+      const yy = Math.round(tick.y) + 0.5;
+      const baseline = effectiveMode === "percent" && tick.displayed === 0;
+      if (yy <= top + 4 || yy >= bottom - 4) continue;
+      if (baseline) ctx.setLineDash([3, 4]);
+      line(ctx, baseline ? axis : grid, left, yy, right, yy);
+      if (baseline) ctx.setLineDash([]);
+    }
+    ctx.globalAlpha = 0.52;
+    for (const date of dates.filter((tick) => tick.interior)) {
+      const xx = Math.round(date.at) + 0.5;
+      line(ctx, grid, xx, top, xx, bottom);
+    }
+    if (showVolume) line(ctx, axis, left, Math.round(volumeTop - 4) + 0.5, right, Math.round(volumeTop - 4) + 0.5);
+    ctx.restore();
+    const bodyWidth = clamp2(step * 0.63, 0.72, 15);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, plotWidth, bottom - top);
+    ctx.clip();
+    if (levels.length) {
+      ctx.globalAlpha = 0.68;
+      ctx.setLineDash([5, 4]);
+      let lastY = -Infinity;
+      for (const level of levels) {
+        if (level.y < lastY + 0.5) continue;
+        line(ctx, levelColor, left, level.y, right, level.y);
+        lastY = level.y;
+      }
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    for (const [index, bar] of visible.entries()) {
+      const xx = x3(index), stroke = candleColor(bar);
+      line(ctx, stroke, Math.round(xx) + 0.5, y3(bar.high), Math.round(xx) + 0.5, y3(bar.low));
+      ctx.fillStyle = stroke;
+      const bodyTop = Math.min(y3(bar.open), y3(bar.close));
+      const bodyHeight = Math.abs(y3(bar.close) - y3(bar.open));
+      const markHeight = Math.max(1.3, bodyHeight);
+      ctx.fillRect(xx - bodyWidth / 2, bodyTop - (markHeight - bodyHeight) / 2, bodyWidth, markHeight);
+    }
+    for (const [index, series] of averages.entries()) {
+      const stroke = averageColors[index];
+      if (!stroke) continue;
+      ctx.beginPath();
+      let started = false;
+      for (let local = 0; local < size; local++) {
+        const value = series[start + local];
+        if (!Number.isFinite(value)) {
+          started = false;
+          continue;
+        }
+        if (started) ctx.lineTo(x3(local), y3(value));
+        else ctx.moveTo(x3(local), y3(value));
+        started = true;
+      }
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (maxVolume) {
+      const span = volumeBottom - volumeTop - volumeInset;
+      for (const [index, bar] of visible.entries()) {
+        if (!(bar.volume > 0)) continue;
+        ctx.fillStyle = candleColor(bar);
+        ctx.globalAlpha = selected === index ? 0.74 : 0.44;
+        const height2 = clamp2(bar.volume / maxVolume * span, 0.75, span);
+        ctx.fillRect(x3(index) - bodyWidth / 2, volumeBottom - height2, bodyWidth, height2);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (showVolumeLabel) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = muted;
+      ctx.fillText(volumeLabelText, left, volumeTop + 6);
+    }
+    const latestY = y3(lastBar.close);
+    const latestCenter = clamp2(latestY, top + pillHeight / 2, bottom - pillHeight / 2);
+    const selectedY = selectedBar ? cursorFromPointer ? pointerY : y3(cursorPrice) : null;
+    const positionLimit = [top + pillHeight / 2, bottom - pillHeight / 2];
+    let selectedCenter = selectedBar ? clamp2(selectedY, ...positionLimit) : null;
+    let latestVisible = true;
+    if (selectedBar && Math.abs(latestCenter - selectedCenter) < pillHeight + 2) {
+      if (selectedLabel === latestLabel) latestVisible = false;
+      else {
+        const above = latestCenter - pillHeight - 2, below = latestCenter + pillHeight + 2;
+        const options = [above, below].filter((value) => value >= positionLimit[0] && value <= positionLimit[1]);
+        latestVisible = options.length > 0;
+        if (latestVisible) selectedCenter = options.reduce((closest, value) => Math.abs(value - selectedY) < Math.abs(closest - selectedY) ? value : closest);
+      }
+    }
+    ctx.save();
+    ctx.globalAlpha = 0.68;
+    ctx.setLineDash([2, 5]);
+    line(ctx, colors.latest || axis, left, latestY, right, latestY);
+    ctx.restore();
+    if (selectedBar) {
+      ctx.setLineDash([3, 4]);
+      line(ctx, crosshair, x3(selected), top, x3(selected), bottom);
+      if (showVolume) line(ctx, crosshair, x3(selected), volumeTop, x3(selected), volumeBottom);
+      line(ctx, crosshair, left, selectedY, right, selectedY);
+    }
+    ctx.setLineDash([]);
+    for (const endpoint of visibleEndpoints) {
+      const xx = x3(endpoint - start), yy = y3(bars[endpoint].close);
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      line(ctx, measurementColor, xx, top, xx, bottom);
+      if (showVolume) line(ctx, measurementColor, xx, volumeTop, xx, volumeBottom);
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(xx, yy, 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = priceFill;
+      ctx.fill();
+      ctx.strokeStyle = measurementColor;
+      ctx.lineWidth = 1.45;
+      ctx.stroke();
+      ctx.restore();
+    }
+    paintLevelLabels(ctx, levels, { left, right, top, bottom, fill: priceFill, color: levelColor });
+    ctx.textAlign = "right";
+    ctx.fillStyle = muted;
+    for (const tick of ticks) {
+      const position2 = tick.y;
+      if (latestVisible && Math.abs(position2 - latestCenter) < 16 || selectedBar && Math.abs(position2 - selectedCenter) < 16) continue;
+      ctx.fillText(tick.label, width - 5, position2);
+    }
+    if (volumeLabel) ctx.fillText(volumeLabel, width - 5, volumeTop + Math.max(6, volumeInset));
+    const paintRightPill = (label, center, priceY, fill, fg, opacity = 1) => {
+      if (Math.abs(priceY - center) > 1) line(ctx, crosshair, right, priceY, right + axisGap, center);
+      pill(ctx, { x: right + 3, y: center - pillHeight / 2, width: gutter - 5 }, label, fill, fg, opacity);
+    };
+    if (latestVisible) {
+      const stroke = candleColor(lastBar);
+      paintRightPill(latestLabel, latestCenter, latestY, stroke, stroke, 0.13);
+    }
+    let selectedDay = null;
+    if (selectedBar) {
+      const fill = colors.badge || ink, fg = colors.badgeText || surface;
+      paintRightPill(selectedLabel, selectedCenter, selectedY, fill, fg);
+      const label = ctx.measureText(selectedBar.date).width + 14 <= plotWidth ? selectedBar.date : selectedBar.date.slice(5);
+      const width2 = ctx.measureText(label).width + 13;
+      if (width2 <= plotWidth) {
+        const boxX = clamp2(x3(selected) - width2 / 2, left, right - width2);
+        selectedDay = { x: boxX, width: width2 };
+        pill(ctx, { x: boxX, y: dateY - pillHeight / 2, width: width2 }, label, fill, fg);
+      }
+    }
+    ctx.textAlign = "center";
+    ctx.fillStyle = muted;
+    for (const date of dates) {
+      if (selectedDay && date.center + date.width / 2 + 5 >= selectedDay.x && date.center - date.width / 2 - 5 <= selectedDay.x + selectedDay.width) continue;
+      ctx.fillText(date.label, date.center, dateY);
+    }
+    ctx.restore();
+    return {
+      width,
+      left,
+      right,
+      top,
+      bottom,
+      volumeTop,
+      volumeBottom,
+      plotWidth,
+      step,
+      start,
+      size,
+      priceY: y3,
+      insidePrice,
+      priceAt: scale.priceAt,
+      cursorPrice,
+      cursorFromPointer,
+      effectiveScale: effectiveMode,
+      scaleFallback: fallback,
+      nearest(pointer) {
+        return start + clamp2(Math.floor((pointer - left) / step), 0, size - 1);
+      }
+    };
+  }
+
+  // renderer-modules/market-chart-navigator.js
+  var clamp3 = (value, min, max) => Math.max(min, Math.min(value, max));
+  function drawChartNavigator(canvas, bars, start, end, color) {
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!width || !height) return null;
+    const ratio = Math.min(globalThis.devicePixelRatio || 1, 3);
+    const backingWidth = Math.round(width * ratio), backingHeight = Math.round(height * ratio);
+    if (canvas.width !== backingWidth) canvas.width = backingWidth;
+    if (canvas.height !== backingHeight) canvas.height = backingHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.setTransform(backingWidth / width, 0, 0, backingHeight / height, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    if (!bars?.length || width < 24 || height < 12) return null;
+    const left = 6, right = width - 6, top = 4, bottom = height - 4;
+    const count = bars.length, step = (right - left) / count;
+    const startIndex = Number.isFinite(start) ? clamp3(Math.floor(start), 0, count - 1) : 0;
+    const endIndex = Number.isFinite(end) ? clamp3(Math.ceil(end), startIndex + 1, count) : count;
+    const xAt = (value) => left + clamp3(value, 0, count) * step;
+    const valueAt = (pointer) => clamp3((pointer - left) / step, 0, count);
+    const windowLeft = xAt(startIndex), windowRight = xAt(endIndex);
+    const geometry = {
+      width,
+      left,
+      right,
+      start: startIndex,
+      end: endIndex,
+      windowLeft,
+      windowRight,
+      xAt,
+      valueAt,
+      indexAt(pointer) {
+        return Math.min(count - 1, Math.floor(valueAt(pointer) + 1e-9));
+      }
+    };
+    const track = color("--chart-volume-fill") || color("--surface") || color("--paper");
+    const grid = color("--chart-axis") || color("--line");
+    const selection = color("--chart-selection") || color("--soft");
+    const outside = color("--chart-navigator-outside") || track;
+    const trace = color("--chart-navigator-line") || color("--blue") || color("--chart-ink");
+    const grip = color("--chart-badge") || color("--chart-ink");
+    ctx.save();
+    ctx.fillStyle = track;
+    ctx.fillRect(left, top, right - left, bottom - top);
+    ctx.fillStyle = selection;
+    ctx.fillRect(windowLeft, top, windowRight - windowLeft, bottom - top);
+    ctx.strokeStyle = grid;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(left + 0.5, top + 0.5, right - left - 1, bottom - top - 1);
+    let low = Infinity, high = -Infinity;
+    for (const bar of bars) {
+      if (!Number.isFinite(bar?.close)) continue;
+      low = Math.min(low, bar.close);
+      high = Math.max(high, bar.close);
+    }
+    if (Number.isFinite(low)) {
+      const margin = Math.min(3, (bottom - top) / 4);
+      const y3 = (value) => high === low ? (top + bottom) / 2 : bottom - margin - (value - low) / (high - low) * (bottom - top - margin * 2);
+      let drawing = false;
+      ctx.beginPath();
+      ctx.strokeStyle = trace;
+      ctx.lineWidth = 1.2;
+      for (const [index, bar] of bars.entries()) {
+        if (!Number.isFinite(bar?.close)) {
+          drawing = false;
+          continue;
+        }
+        const xx = xAt(index + 0.5), yy = y3(bar.close);
+        if (drawing) ctx.lineTo(xx, yy);
+        else ctx.moveTo(xx, yy);
+        drawing = true;
+      }
+      ctx.stroke();
+      if (count === 1) {
+        ctx.beginPath();
+        ctx.arc(xAt(0.5), y3(bars[0].close), 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = trace;
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 0.64;
+    ctx.fillStyle = outside;
+    ctx.fillRect(left, top, windowLeft - left, bottom - top);
+    ctx.fillRect(windowRight, top, right - windowRight, bottom - top);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = grip;
+    ctx.fillStyle = grip;
+    ctx.beginPath();
+    for (const boundary of [windowLeft, windowRight]) {
+      ctx.moveTo(boundary, top + 1);
+      ctx.lineTo(boundary, bottom - 1);
+    }
+    ctx.stroke();
+    const gripHeight = Math.min(10, bottom - top - 2);
+    for (const boundary of [windowLeft, windowRight]) ctx.fillRect(boundary - 1.5, (height - gripHeight) / 2, 3, gripHeight);
+    ctx.restore();
+    return geometry;
+  }
+
+  // renderer-modules/market-levels.js
+  var storagePrefix = "niulai:chart-levels:v1:";
+  var maxLevels = 24;
+  var maxNoteLength = 40;
+  var scopes = /* @__PURE__ */ new Map();
+  var numberPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+  var levelPanel = `
+  <section class="market-levels-panel" aria-label="\u4EF7\u4F4D\u7EBF" hidden>
+    <div class="market-levels-head">
+      <h3>\u4EF7\u4F4D\u7EBF</h3>
+      <button type="button" data-level-action="pick">\u56FE\u4E0A\u53D6\u4EF7</button>
+      <button type="button" data-level-action="close">\u5173\u95ED</button>
+    </div>
+    <form class="market-level-form">
+      <div class="market-level-fields">
+        <label>\u4EF7\u683C<input data-level-price type="text" inputmode="decimal" maxlength="32" autocomplete="off"></label>
+        <label>\u5907\u6CE8\uFF08\u9009\u586B\uFF09<input data-level-note type="text" maxlength="${maxNoteLength}" autocomplete="off"></label>
+      </div>
+      <div class="market-level-actions"><button type="submit" data-level-action="add">\u6DFB\u52A0</button></div>
+    </form>
+    <p class="market-level-status" role="status"></p>
+    <p class="market-level-empty">\u6682\u65E0\u4EF7\u4F4D\u7EBF</p>
+    <ul class="market-level-list" aria-label="\u5DF2\u6807\u8BB0\u4EF7\u4F4D"></ul>
+  </section>`;
+  function levelScope(code, result) {
+    const symbol = normalizeMarketSymbol(code);
+    if (!symbol) return null;
+    const provider = result.seriesKey ? ["custom", result.seriesKey] : ["tencent"];
+    return storagePrefix + JSON.stringify([symbol, result.adjusted ? "qfq" : "raw", provider]);
+  }
+  function readScope(key) {
+    if (scopes.has(key)) return scopes.get(key);
+    let entries = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || "[]");
+      if (Array.isArray(raw)) {
+        const unique = /* @__PURE__ */ new Map();
+        for (const entry of raw) {
+          if (Number.isFinite(entry?.price) && typeof entry.label === "string") {
+            unique.set(entry.price, { price: entry.price, label: entry.label.slice(0, maxNoteLength) });
+          }
+          if (unique.size >= maxLevels) break;
+        }
+        entries = [...unique.values()];
+      }
+    } catch {
+    }
+    const scope = { entries, saved: true, listeners: /* @__PURE__ */ new Set() };
+    scopes.set(key, scope);
+    return scope;
+  }
+  var MarketLevels = class {
+    constructor(root, canvas, toggle, activate, redraw) {
+      this.panel = root.querySelector(".market-levels-panel");
+      this.form = this.panel.querySelector("form");
+      this.price = this.panel.querySelector("[data-level-price]");
+      this.note = this.panel.querySelector("[data-level-note]");
+      this.list = this.panel.querySelector(".market-level-list");
+      this.empty = this.panel.querySelector(".market-level-empty");
+      this.status = this.panel.querySelector(".market-level-status");
+      this.pick = this.panel.querySelector("[data-level-action=pick]");
+      this.canvas = canvas;
+      this.toggle = toggle;
+      this.redraw = redraw;
+      this.open = false;
+      this.picking = false;
+      this.available = false;
+      this.message = "";
+      this.rows = [];
+      toggle.onclick = () => {
+        if (this.open) this.close();
+        else if (this.available) {
+          this.open = true;
+          this.message = "";
+          activate();
+          this.price.focus({ preventScroll: true });
+        }
+      };
+      this.panel.querySelector("[data-level-action=close]").onclick = () => this.close();
+      this.pick.onclick = () => {
+        if (this.picking) this.cancelPick();
+        else {
+          this.picking = true;
+          this.message = "";
+          this.redraw();
+          this.canvas.focus({ preventScroll: true });
+        }
+      };
+      this.form.onsubmit = (event) => {
+        event.preventDefault();
+        if (this.available && this.open && !this.picking) this.add();
+      };
+      this.price.oninput = () => {
+        this.price.removeAttribute("aria-invalid");
+        this.message = "";
+        this.paintStatus();
+      };
+    }
+    close(restore = true) {
+      if (!this.open) return;
+      this.open = this.picking = false;
+      this.redraw();
+      if (restore) this.toggle.focus({ preventScroll: true });
+    }
+    reset() {
+      this.scope?.listeners.delete(this.redraw);
+      this.scope = null;
+      this.key = null;
+      this.available = false;
+      this.picking = false;
+      this.price.value = this.note.value = this.message = "";
+      this.price.removeAttribute("aria-invalid");
+    }
+    context(key, active, minute) {
+      if (key && key !== this.key) {
+        this.reset();
+        this.scope = readScope(key);
+        this.key = key;
+      }
+      this.available = Boolean(key && active);
+      if (!this.available) this.picking = false;
+      if (!active || minute) this.open = false;
+      this.toggle.hidden = minute;
+      this.toggle.disabled = !this.available;
+      if (this.available) this.scope.listeners.add(this.redraw);
+      else this.scope?.listeners.delete(this.redraw);
+      this.panel.hidden = !this.available || !this.open;
+      setAttributeValue(this.toggle, "aria-expanded", String(!this.panel.hidden));
+      if (this.picking) {
+        this.panel.dataset.picking = "true";
+        this.canvas.dataset.picking = "true";
+      } else {
+        delete this.panel.dataset.picking;
+        delete this.canvas.dataset.picking;
+      }
+      setText(this.pick, this.picking ? "\u53D6\u6D88\u53D6\u4EF7" : "\u56FE\u4E0A\u53D6\u4EF7");
+      this.paintStatus();
+    }
+    get entries() {
+      return this.available ? this.scope.entries : [];
+    }
+    cancelPick() {
+      this.picking = false;
+      this.redraw();
+      this.pick.focus({ preventScroll: true });
+    }
+    pickPrice(price, pointerStep = null) {
+      if (!Number.isFinite(price)) return;
+      let value = price;
+      if (Number.isFinite(pointerStep) && pointerStep > 0) {
+        const decimals2 = Math.max(4, 1 - Math.floor(Math.log10(pointerStep)));
+        value = decimals2 <= 15 ? Number(price.toFixed(decimals2)) : Number(price.toPrecision(15));
+      }
+      this.price.value = String(value);
+      this.price.removeAttribute("aria-invalid");
+      this.message = "";
+      this.picking = false;
+      this.redraw();
+      this.price.focus({ preventScroll: true });
+    }
+    add() {
+      const value = this.price.value.trim().replace(/^[−－]/, "-");
+      const price = Number(value);
+      if (!numberPattern.test(value) || !Number.isFinite(price)) {
+        this.price.setAttribute("aria-invalid", "true");
+        this.message = "\u8BF7\u8F93\u5165\u6709\u6548\u4EF7\u683C";
+        this.paintStatus();
+        this.price.focus({ preventScroll: true });
+        return;
+      }
+      const label = this.note.value.trim().replace(/\s+/gu, " ").slice(0, maxNoteLength);
+      const existing = this.entries.some((entry) => entry.price === price);
+      if (!existing && this.entries.length >= maxLevels) {
+        this.message = "\u6700\u591A\u4FDD\u7559 " + maxLevels + " \u6761\u4EF7\u4F4D\u7EBF";
+        this.paintStatus();
+        return;
+      }
+      this.price.value = this.note.value = "";
+      this.price.removeAttribute("aria-invalid");
+      this.message = existing ? "\u5DF2\u66F4\u65B0" : "\u5DF2\u6DFB\u52A0";
+      const entries = this.entries.filter((entry) => entry.price !== price);
+      entries.push({ price, label });
+      this.save(entries.sort((first, second) => second.price - first.price));
+      this.price.focus({ preventScroll: true });
+    }
+    save(entries) {
+      this.scope.entries = entries;
+      try {
+        if (entries.length) localStorage.setItem(this.key, JSON.stringify(entries));
+        else localStorage.removeItem(this.key);
+        this.scope.saved = true;
+      } catch {
+        this.scope.saved = false;
+      }
+      for (const redraw of this.scope.listeners) redraw();
+    }
+    paintStatus() {
+      if (this.panel.hidden) return;
+      const storageStatus = this.scope?.saved === false ? "\u672C\u6B21\u6709\u6548\uFF0C\u672A\u80FD\u5199\u5165\u672C\u673A" : "";
+      setText(this.status, this.picking ? "\u70B9\u9009\u4EF7\u683C\u533A\uFF0C\u6216\u7528\u65B9\u5411\u952E\u5B9A\u4F4D\u540E\u6309\u56DE\u8F66" : [this.message, storageStatus].filter(Boolean).join(" \xB7 "));
+    }
+    paint(geometry) {
+      if (this.panel.hidden || !geometry) return;
+      this.panel.style.setProperty("--chart-plot-gutter", Math.ceil(geometry.width - geometry.right) + "px");
+      if (this.picking) return;
+      if (this.rendered !== this.entries) {
+        this.rendered = this.entries;
+        this.rows = this.entries.map((entry) => this.createRow(entry));
+        while (this.list.firstChild) this.list.removeChild(this.list.firstChild);
+        for (const { row } of this.rows) this.list.appendChild(row);
+        this.empty.hidden = this.entries.length > 0;
+      }
+      for (const { entry, summary, outside } of this.rows) {
+        const visible = geometry.insidePrice(geometry.left, geometry.priceY(entry.price));
+        if (visible && outside.parentNode) outside.remove();
+        if (!visible && !outside.parentNode) summary.appendChild(outside);
+      }
+    }
+    createRow(entry) {
+      const row = document.createElement("li");
+      row.className = "market-level-entry";
+      const marker = document.createElement("i");
+      marker.setAttribute("aria-hidden", "true");
+      const summary = document.createElement("span");
+      const value = document.createElement("b");
+      value.className = "market-level-price";
+      value.textContent = String(entry.price);
+      summary.appendChild(value);
+      if (entry.label) {
+        const note = document.createElement("span");
+        note.className = "market-level-note";
+        note.textContent = entry.label;
+        summary.appendChild(note);
+      }
+      const outside = document.createElement("span");
+      outside.className = "market-level-outside";
+      outside.textContent = "\u89C6\u7A97\u5916";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.dataset.levelAction = "remove";
+      remove.textContent = "\u5220\u9664";
+      remove.setAttribute("aria-label", "\u5220\u9664\u4EF7\u4F4D " + value.textContent + (entry.label ? " " + entry.label : ""));
+      remove.onclick = () => {
+        if (!this.available) return;
+        const index = this.entries.indexOf(entry);
+        if (index === -1) return;
+        this.message = "\u5DF2\u5220\u9664";
+        this.save(this.entries.filter((item) => item !== entry));
+        const next = this.rows[Math.min(index, this.rows.length - 1)]?.remove || this.price;
+        next.focus({ preventScroll: true });
+      };
+      row.append(marker, summary, remove);
+      return { entry, row, summary, outside, remove };
+    }
+  };
+
   // renderer-modules/market-chart.js
   var percent = (value) => Number.isFinite(value) ? (value > 0 ? "+" : "") + value.toFixed(2) + "%" : "\u2014";
-  var averageColors = ["#bf840d", "#6f7fe8", "#ba68b2"];
   var periods = { minute: "\u5206\u65F6", ...chartPeriods };
+  var averageLengths = [5, 10, 20];
+  var candleFields = { date: "\u65E5\u671F", open: "\u5F00", high: "\u9AD8", low: "\u4F4E", close: "\u6536", change: "\u6DA8\u8DCC", volume: "\u6210\u4EA4\u91CF" };
+  var minuteFields = { date: "\u4EA4\u6613\u65E5", time: "\u65F6\u95F4", close: "\u4EF7\u683C", change: "\u8F83\u6628\u6536", previous: "\u6628\u6536", volume: "\u5206\u65F6\u91CF" };
   var volume = (value, unit) => Number.isFinite(value) ? compactVolume(value) + unit : "\u2014";
+  var clamp4 = (value, min, max) => Math.max(min, Math.min(max, value));
+  var minBars = 20;
+  var maxBars = 160;
   var MarketChart = class {
     constructor(root, { history, minutes, customSeries }) {
       this.root = root;
@@ -7096,30 +8035,146 @@
       this.count = 60;
       this.offset = 0;
       this.hover = null;
+      this.cursorY = null;
+      this.scaleMode = "linear";
       this.cache = /* @__PURE__ */ new Map();
+      this.hiddenAverages = /* @__PURE__ */ new Set();
+      this.showVolume = true;
+      this.measureMode = false;
       root.classList.add("market-chart");
       root.innerHTML = `
-      <div class="market-chart-heading"><h2 id="market-chart-title" tabindex="-1">\u884C\u60C5\u8D70\u52BF</h2><div class="market-periods" role="group" aria-label="\u884C\u60C5\u5468\u671F">${Object.entries(periods).map(([key, label]) => `<button type="button" data-period="${key}" aria-pressed="${key === "day"}">${label}</button>`).join("")}</div></div>
-      <div class="market-chart-toolbar"><span class="market-chart-basis"></span><div><select class="market-adjustment" aria-label="K \u7EBF\u590D\u6743\u65B9\u5F0F"><option value="adjusted">\u524D\u590D\u6743</option><option value="raw">\u4E0D\u590D\u6743</option></select><button type="button" data-zoom="out" aria-label="\u7F29\u5C0F K \u7EBF">\u2212</button><button type="button" data-zoom="in" aria-label="\u653E\u5927 K \u7EBF">\uFF0B</button><button type="button" class="market-latest">\u6700\u8FD1</button><button type="button" class="market-retry" aria-label="\u5237\u65B0\u8D70\u52BF">\u5237\u65B0</button></div></div>
-      <div class="market-chart-stats" aria-live="off"></div>
-      <div class="market-ma" aria-label="\u79FB\u52A8\u5E73\u5747\u7EBF"></div>
-      <div class="market-plot"><canvas tabindex="0" role="img" aria-label="\u80A1\u7968 K \u7EBF\u548C\u6210\u4EA4\u91CF\uFF0C\u5DE6\u53F3\u65B9\u5411\u952E\u67E5\u770B\uFF0CHome \u548C End \u8DF3\u81F3\u9996\u5C3E"></canvas><div class="market-chart-empty" role="status"></div></div>
-      <div class="market-chart-range"><input type="range" min="0" max="0" value="0" step="1" aria-label="\u6D4F\u89C8\u5386\u53F2 K \u7EBF\u533A\u95F4"></div>
-      <p class="market-chart-source" role="status"></p>`;
+      <div class="market-chart-heading">
+        <h2 id="market-chart-title" tabindex="-1">\u884C\u60C5\u8D70\u52BF</h2>
+        <div class="market-periods" role="group" aria-label="\u884C\u60C5\u5468\u671F">${Object.entries(periods).map(([key, label]) => `<button type="button" data-period="${key}" aria-pressed="${key === "day"}">${label}</button>`).join("")}</div>
+        <div class="market-chart-actions" role="group" aria-label="\u56FE\u8868\u5DE5\u5177">
+          <button type="button" data-chart-tool="measure" aria-pressed="false" title="\u6D4B\u91CF\u4E24\u6839 K \u7EBF\u4E4B\u95F4\u7684\u53D8\u5316">\u6D4B\u91CF\u533A\u95F4</button>
+          <button type="button" data-chart-tool="levels" aria-expanded="false" title="\u6807\u8BB0\u5E76\u4FDD\u5B58\u4EF7\u683C\u6C34\u5E73">\u4EF7\u4F4D\u7EBF</button>
+          <button type="button" data-chart-tool="volume" aria-pressed="true" title="\u663E\u793A\u6210\u4EA4\u91CF">\u6210\u4EA4\u91CF</button>
+          <button type="button" data-chart-tool="focus" aria-pressed="false" title="\u8FDB\u5165\u56FE\u8868\u4E13\u6CE8\u89C6\u56FE">\u4E13\u6CE8</button>
+        </div>
+      </div>
+      <div class="market-stage">
+        <div class="market-chart-legend">
+          <div class="market-chart-readout">
+            <div class="market-chart-stats" aria-live="off"></div>
+            <div class="market-ma" role="group" aria-label="\u79FB\u52A8\u5E73\u5747\u7EBF">${averageLengths.map((length, i) => `<button type="button" class="market-ma-${i}" data-average="${length}" aria-pressed="true" aria-label="${length} \u5468\u671F\u79FB\u52A8\u5E73\u5747\u7EBF"><i aria-hidden="true"></i><span>MA${length}</span> <b>\u2014</b></button>`).join("")}</div>
+          </div>
+          <div class="market-scale-control" hidden>
+            <div class="market-scale-options">
+              <select data-price-scale aria-label="\u4EF7\u683C\u8F74\u523B\u5EA6">
+                <option value="linear">\u4EF7\u683C</option><option value="percent">\u6DA8\u8DCC\u5E45</option><option value="log">\u5BF9\u6570</option>
+              </select>
+              <span class="market-scale-context"></span>
+            </div>
+            <span class="market-cursor-price" aria-live="off"><span data-cursor-kind>\u5149\u6807\u4EF7</span> <b data-cursor-price>\u2014</b></span>
+          </div>
+        </div>
+        <div class="market-plot">
+          <canvas tabindex="0" role="img" aria-label="\u80A1\u7968 K \u7EBF\u548C\u6210\u4EA4\u91CF\uFF0C\u5DE6\u53F3\u65B9\u5411\u952E\u67E5\u770B\uFF0CHome \u548C End \u8DF3\u81F3\u9996\u5C3E"></canvas>
+          <div class="market-chart-empty" role="status"></div>
+          ${levelPanel}
+          <div class="market-measure" hidden>
+            <div class="market-measure-head"><span class="market-measure-status" role="status"></span><button type="button" data-chart-tool="reset-measure" hidden>\u6E05\u9664</button></div>
+            <div class="market-measure-values" hidden>
+              <span><small>\u4EF7\u5DEE</small><b data-measure="change">\u2014</b></span>
+              <span><small>\u533A\u95F4\u6DA8\u8DCC</small><b data-measure="percent">\u2014</b></span>
+              <span><small>\u6839\u6570</small><b data-measure="bars">\u2014</b></span>
+              <span><small>\u7D2F\u8BA1\u6210\u4EA4\u91CF</small><b data-measure="volume">\u2014</b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="market-chart-range">
+        <div class="market-navigator">
+          <canvas data-navigator aria-hidden="true" title="\u70B9\u51FB\u8DF3\u8F6C\u3001\u62D6\u52A8\u9009\u533A\u6216\u62C9\u4F38\u4E24\u7AEF"></canvas>
+          <input type="range" min="0" max="0" value="0" step="1" aria-label="\u6D4F\u89C8\u5386\u53F2 K \u7EBF\u533A\u95F4">
+        </div>
+        <span class="market-range-count"></span>
+      </div>
+      <div class="market-chart-toolbar">
+        <div class="market-chart-caption"><span class="market-chart-basis"></span><p class="market-chart-source" role="status"></p></div>
+        <div class="market-chart-controls" role="group" aria-label="\u56FE\u8868\u8BBE\u7F6E">
+          <select class="market-adjustment" aria-label="K \u7EBF\u590D\u6743\u65B9\u5F0F"><option value="adjusted">\u524D\u590D\u6743</option><option value="raw">\u4E0D\u590D\u6743</option></select>
+          <button type="button" data-zoom="out" aria-label="\u7F29\u5C0F K \u7EBF" title="\u7F29\u5C0F K \u7EBF\u3002\u4E5F\u53EF\u6309\u4F4F Ctrl \u6216 \u2318 \u5728\u56FE\u4E0A\u6EDA\u52A8">\u2212</button>
+          <button type="button" data-zoom="in" aria-label="\u653E\u5927 K \u7EBF" title="\u653E\u5927 K \u7EBF\u3002\u4E5F\u53EF\u6309\u4F4F Ctrl \u6216 \u2318 \u5728\u56FE\u4E0A\u6EDA\u52A8">\uFF0B</button>
+          <button type="button" class="market-latest" aria-label="\u56DE\u5230\u6700\u65B0 K \u7EBF">\u6700\u8FD1</button>
+          <button type="button" class="market-retry" aria-label="\u5237\u65B0\u8D70\u52BF">\u5237\u65B0</button>
+        </div>
+      </div>`;
       this.canvas = root.querySelector("canvas");
       this.status = root.querySelector(".market-chart-source");
       this.empty = root.querySelector(".market-chart-empty");
-      this.range = root.querySelector("input");
+      this.range = root.querySelector(".market-chart-range input");
+      this.rangeCount = root.querySelector(".market-range-count");
+      this.navigator = root.querySelector("[data-navigator]");
+      this.stats = root.querySelector(".market-chart-stats");
+      this.ma = root.querySelector(".market-ma");
+      this.scaleControl = root.querySelector(".market-scale-control");
+      this.scaleSelect = root.querySelector("[data-price-scale]");
+      this.scaleContext = root.querySelector(".market-scale-context");
+      this.cursorKind = root.querySelector("[data-cursor-kind]");
+      this.cursorPrice = root.querySelector("[data-cursor-price]");
+      this.scaleSelect.onchange = () => {
+        this.scaleMode = this.scaleSelect.value;
+        this.draw();
+      };
       this.adjustment = root.querySelector(".market-adjustment");
+      this.measurePanel = root.querySelector(".market-measure");
+      this.measureStatus = root.querySelector(".market-measure-status");
+      this.measureValues = root.querySelector(".market-measure-values");
+      this.tools = /* @__PURE__ */ Object.create(null);
+      for (const button2 of root.querySelectorAll("[data-chart-tool]")) this.tools[button2.dataset.chartTool] = button2;
+      this.levels = new MarketLevels(root, this.canvas, this.tools.levels, () => {
+        this.endPan();
+        this.endNavigator();
+        this.measureMode = false;
+        this.measurement = null;
+        this.draw();
+      }, () => this.draw());
+      this.tools.measure.onclick = () => {
+        this.measureMode = !this.measureMode;
+        this.measurement = null;
+        if (this.measureMode) {
+          this.levels.close(false);
+          this.canvas.focus({ preventScroll: true });
+        }
+        this.draw();
+      };
+      this.tools.volume.onclick = () => {
+        this.showVolume = !this.showVolume;
+        this.draw();
+      };
+      this.tools.focus.hidden = typeof HTMLDialogElement === "undefined" || typeof HTMLDialogElement.prototype.showModal !== "function";
+      this.tools.focus.onclick = () => this.toggleFocus();
+      this.tools["reset-measure"].onclick = () => {
+        this.measurement = null;
+        this.draw();
+        this.canvas.focus({ preventScroll: true });
+      };
+      this.averageButtons = [...this.ma.querySelectorAll("[data-average]")];
+      for (const [index, button2] of this.averageButtons.entries()) {
+        button2.onclick = () => {
+          const length = averageLengths[index];
+          if (!this.hiddenAverages.delete(length)) this.hiddenAverages.add(length);
+          this.draw();
+        };
+      }
       this.adjustment.onchange = () => {
         this.basis = this.adjustment.value;
         this.hover = null;
+        this.measurement = null;
+        this.levels.reset();
         this.load();
       };
-      root.querySelectorAll("[data-period]").forEach((button) => button.onclick = () => {
-        this.period = button.dataset.period;
+      root.querySelectorAll("[data-period]").forEach((button2) => button2.onclick = () => {
+        this.endPan();
+        this.endNavigator();
+        this.period = button2.dataset.period;
         this.offset = 0;
         this.hover = null;
+        this.cursorY = null;
+        this.measurement = null;
+        if (this.period === "minute") this.measureMode = false;
         this.load();
       });
       root.querySelector(".market-retry").onclick = () => this.load(true);
@@ -7128,28 +8183,36 @@
         this.hover = null;
         this.draw();
       };
-      root.querySelectorAll("[data-zoom]").forEach((button) => button.onclick = () => {
-        this.count = Math.max(20, Math.min(160, this.count + (button.dataset.zoom === "in" ? -20 : 20)));
-        this.hover = null;
-        this.draw();
+      root.querySelectorAll("[data-zoom]").forEach((button2) => button2.onclick = () => {
+        this.zoom((this.geometry?.size || this.count) + (button2.dataset.zoom === "in" ? -20 : 20));
       });
       this.range.oninput = () => {
         this.offset = Number(this.range.max) - Number(this.range.value);
         this.hover = null;
         this.draw();
       };
-      this.canvas.addEventListener("pointermove", (event) => this.point(event));
-      this.canvas.addEventListener("pointerdown", (event) => {
-        this.canvas.focus({ preventScroll: true });
-        this.point(event);
-      });
+      this.navigator.addEventListener("pointerdown", (event) => this.startNavigator(event));
+      this.navigator.addEventListener("pointermove", (event) => this.moveNavigator(event));
+      for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        this.navigator.addEventListener(name, (event) => this.endNavigator(event));
+      }
+      this.canvas.addEventListener("pointermove", (event) => this.move(event));
+      this.canvas.addEventListener("pointerdown", (event) => this.beginPan(event));
+      this.canvas.addEventListener("wheel", (event) => this.wheel(event), { passive: false });
+      for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        this.canvas.addEventListener(name, (event) => this.endPan(event));
+      }
       this.canvas.addEventListener("pointerleave", (event) => {
-        if (event.pointerType !== "touch") {
-          this.hover = null;
-          this.draw();
-        }
+        if (!this.pan && event.pointerType !== "touch") this.clearHover();
       });
       this.canvas.addEventListener("keydown", (event) => this.key(event));
+      root.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || this.levels.panel.hidden || !(this.levels.picking || this.levels.panel.contains(event.target) || event.target === this.canvas)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (this.levels.picking) this.levels.cancelPick();
+        else this.levels.close();
+      }, true);
       if (typeof ResizeObserver === "function") {
         this.resize = new ResizeObserver(() => this.draw());
         this.resize.observe(root);
@@ -7163,6 +8226,12 @@
       const changed = this.code !== code || this.source !== source;
       const resumed = active && !this.active;
       this.active = active;
+      if (!active || changed) {
+        this.endPan();
+        this.endNavigator();
+      }
+      if (!active) this.levels.context(null, false, this.period === "minute");
+      if (!active && this.focusDialog?.open) this.focusDialog.close();
       if (changed) {
         this.code = code;
         this.source = source;
@@ -7170,6 +8239,8 @@
         this.loading = false;
         this.offset = 0;
         this.hover = null;
+        this.measurement = null;
+        this.levels.reset();
         this.lastAttempt = 0;
         ++this.epoch;
       }
@@ -7202,6 +8273,11 @@
       } catch (error) {
         if (ticket !== this.epoch) return;
         this.error = String(error.message || "\u5386\u53F2\u884C\u60C5\u8FDE\u63A5\u5931\u8D25").replace(/^Error invoking remote method '[^']+': Error: /, "");
+        if (error instanceof SyntaxError || /not valid JSON|Unexpected token|JSON Parse error/i.test(this.error)) {
+          this.error = "\u884C\u60C5\u6E90\u8FD4\u56DE\u7684\u6570\u636E\u683C\u5F0F\u5F02\u5E38";
+        } else if (/ERR_|ECONN|ETIMEDOUT|ENOTFOUND|fetch failed/i.test(this.error)) {
+          this.error = "\u6682\u65F6\u65E0\u6CD5\u8FDE\u63A5\u884C\u60C5\u6E90\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC";
+        }
       } finally {
         if (ticket === this.epoch) {
           this.loading = false;
@@ -7211,13 +8287,230 @@
     }
     point(event) {
       if (!this.geometry) return;
-      const { left, width } = this.canvas.getBoundingClientRect();
-      const { start, size, plotWidth } = this.geometry;
-      const x = (event.clientX - left) * this.geometry.width / width;
-      this.hover = this.geometry.nearest ? this.geometry.nearest(x) : start + Math.max(0, Math.min(size - 1, Math.floor((x - 8) / plotWidth * size)));
+      const { left, top, width, height } = this.canvas.getBoundingClientRect();
+      if (!(width > 0 && height > 0)) return;
+      const x3 = (event.clientX - left) * this.geometry.width / width;
+      const next = this.geometry.nearest(x3);
+      const pointerY = this.period === "minute" ? null : Math.round((event.clientY - top) * this.canvas.clientHeight / height);
+      if (next === this.hover && pointerY === this.cursorY) return;
+      this.hover = next;
+      this.cursorY = pointerY;
+      this.previewMeasurement(next);
+      this.draw();
+    }
+    beginPan(event) {
+      if (!event.isPrimary || event.button !== 0 || !this.geometry) return;
+      this.canvas.focus({ preventScroll: true });
+      const { left, top, width, height } = this.canvas.getBoundingClientRect();
+      if (!(width > 0 && height > 0)) return;
+      const x3 = (event.clientX - left) * this.geometry.width / width;
+      this.point(event);
+      if (this.levels.picking) {
+        const y3 = Math.round((event.clientY - top) * this.canvas.clientHeight / height);
+        if (this.geometry?.insidePrice(x3, y3) && this.geometry.cursorFromPointer) {
+          event.preventDefault();
+          const { cursorPrice, bottom, priceAt } = this.geometry;
+          const pointerStep = Math.abs(priceAt(y3 < bottom ? y3 + 1 : y3 - 1) - cursorPrice);
+          this.levels.pickPrice(cursorPrice, pointerStep);
+        }
+        return;
+      }
+      if (this.measureMode) {
+        this.markMeasurement(this.hover);
+        return;
+      }
+      if (this.period === "minute" || !this.geometry?.step || this.range.disabled) return;
+      if (x3 < this.geometry.left || x3 > this.geometry.right) return;
+      this.pan = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        offset: this.offset,
+        step: this.geometry.step * width / this.geometry.width,
+        dragging: false
+      };
+      this.canvas.setPointerCapture(event.pointerId);
+    }
+    move(event) {
+      const pan = this.pan;
+      if (!pan) {
+        this.point(event);
+        return;
+      }
+      if (pan.id !== event.pointerId) return;
+      const delta = event.clientX - pan.x;
+      if (!pan.dragging) {
+        if (Math.abs(delta) < 5 || Math.abs(delta) < Math.abs(event.clientY - pan.y)) return;
+        pan.dragging = true;
+        this.canvas.dataset.panning = "true";
+      }
+      const offset = Math.max(0, Math.min(Number(this.range.max), pan.offset + Math.round(delta / pan.step)));
+      if (offset === this.offset && this.hover === null) return;
+      this.offset = offset;
+      this.hover = null;
+      this.draw();
+    }
+    endPan(event) {
+      if (!this.pan || event && event.pointerId !== this.pan.id) return;
+      const { id } = this.pan;
+      this.pan = null;
+      delete this.canvas.dataset.panning;
+      if (this.canvas.hasPointerCapture(id)) this.canvas.releasePointerCapture(id);
+    }
+    clearHover() {
+      if (this.hover === null) return;
+      this.hover = null;
+      this.cursorY = null;
+      this.draw();
+    }
+    zoom(count, anchor = null, fraction = null) {
+      const bars = this.result?.bars;
+      if (!bars?.length || !this.geometry?.size) return;
+      const nextCount = clamp4(count, minBars, Math.max(minBars, Math.min(maxBars, bars.length)));
+      if (this.count === nextCount) return;
+      const size = Math.min(nextCount, bars.length);
+      this.count = nextCount;
+      if (anchor !== null) {
+        const start = clamp4(Math.round(anchor + 0.5 - fraction * size), 0, bars.length - size);
+        this.offset = bars.length - start - size;
+        this.hover = anchor;
+      } else this.hover = null;
+      this.draw();
+    }
+    wheel(event) {
+      if (!event.ctrlKey && !event.metaKey || this.period === "minute" || !event.deltaY || !this.geometry?.step) return;
+      event.preventDefault();
+      const { left, top, width, height } = this.canvas.getBoundingClientRect();
+      if (!width || !height) return;
+      const geometry = this.geometry;
+      const x3 = (event.clientX - left) * geometry.width / width;
+      const anchor = geometry.nearest(x3);
+      const fraction = (anchor + 0.5 - geometry.start) / geometry.size;
+      this.cursorY = Math.round((event.clientY - top) * this.canvas.clientHeight / height);
+      const step = Math.max(4, Math.round(geometry.size * 0.16));
+      this.zoom(geometry.size + (event.deltaY > 0 ? step : -step), anchor, fraction);
+    }
+    navigatorPointer(event) {
+      const bounds = this.navigator.getBoundingClientRect();
+      return (event.clientX - bounds.left) * this.navigatorGeometry.width / bounds.width;
+    }
+    startNavigator(event) {
+      const geometry = this.navigatorGeometry;
+      const total = this.result?.bars?.length || 0;
+      if (!geometry || !event.isPrimary || event.button !== 0 || total <= minBars) return;
+      const x3 = this.navigatorPointer(event);
+      const index = geometry.valueAt(x3);
+      const distanceLeft = Math.abs(x3 - geometry.windowLeft), distanceRight = Math.abs(x3 - geometry.windowRight);
+      const edge = Math.min(distanceLeft, distanceRight) <= 7;
+      const kind = edge ? distanceLeft <= distanceRight ? "start" : "end" : "move";
+      const inside = x3 >= geometry.windowLeft && x3 <= geometry.windowRight;
+      const span = geometry.end - geometry.start;
+      const grip = inside ? index - geometry.start : span / 2;
+      this.navigatorDrag = { id: event.pointerId, kind, grip, span, start: geometry.start, end: geometry.end };
+      this.navigator.setPointerCapture(event.pointerId);
+      this.navigator.dataset.dragging = "true";
+      if (!edge && !inside) this.moveNavigator(event);
+    }
+    moveNavigator(event) {
+      const drag = this.navigatorDrag;
+      if (!drag || drag.id !== event.pointerId || !this.navigatorGeometry) return;
+      const total = this.result.bars.length;
+      const index = this.navigatorGeometry.valueAt(this.navigatorPointer(event));
+      let { start, end } = drag;
+      if (drag.kind === "start") start = clamp4(Math.round(index), Math.max(0, end - maxBars), end - minBars);
+      else if (drag.kind === "end") end = clamp4(Math.round(index), start + minBars, Math.min(total, start + maxBars));
+      else {
+        start = clamp4(Math.round(index - drag.grip), 0, total - drag.span);
+        end = start + drag.span;
+      }
+      if (end - start === this.count && total - end === this.offset) return;
+      this.count = end - start;
+      this.offset = total - end;
+      this.hover = null;
+      this.draw();
+    }
+    endNavigator(event) {
+      const drag = this.navigatorDrag;
+      if (!drag || event && event.pointerId !== drag.id) return;
+      this.navigatorDrag = null;
+      delete this.navigator.dataset.dragging;
+      if (this.navigator.hasPointerCapture(drag.id)) this.navigator.releasePointerCapture(drag.id);
+    }
+    markMeasurement(index) {
+      const day = this.result?.bars?.[index]?.date;
+      if (!day) return;
+      const previous = this.measurement;
+      this.measurement = previous && !previous.locked ? { anchor: previous.anchor, end: day, locked: true } : { anchor: day, end: day, locked: false };
+      this.draw();
+    }
+    previewMeasurement(index) {
+      const day = this.result?.bars?.[index]?.date;
+      if (day && this.measurement && !this.measurement.locked) this.measurement.end = day;
+    }
+    toggleFocus() {
+      if (this.focusDialog) {
+        this.closeFocus();
+        return;
+      }
+      this.endPan();
+      this.endNavigator();
+      const dialog = document.createElement("dialog");
+      dialog.className = "market-chart-focus-dialog";
+      dialog.setAttribute("aria-label", "\u884C\u60C5\u56FE\u8868\u4E13\u6CE8\u89C6\u56FE");
+      const marker = document.createComment("market chart location");
+      this.root.before(marker);
+      this.focusMarker = marker;
+      this.focusDialog = dialog;
+      this.root.dataset.focus = "true";
+      document.body.append(dialog);
+      dialog.append(this.root);
+      dialog.addEventListener("close", () => {
+        if (this.focusDialog === dialog) this.closeFocus();
+      });
+      dialog.showModal();
+      this.tools.focus.focus({ preventScroll: true });
+      this.draw();
+    }
+    closeFocus() {
+      const dialog = this.focusDialog;
+      if (!dialog) return;
+      this.focusDialog = null;
+      if (dialog.open) dialog.close();
+      delete this.root.dataset.focus;
+      this.focusMarker.replaceWith(this.root);
+      this.focusMarker = null;
+      dialog.remove();
+      this.tools.focus.focus({ preventScroll: true });
       this.draw();
     }
     key(event) {
+      if (this.levels.picking && event.key === "Enter") {
+        event.preventDefault();
+        if (!this.geometry) return;
+        const { start, size } = this.geometry;
+        const index2 = clamp4(this.hover ?? start + size - 1, start, start + size - 1);
+        this.levels.pickPrice(this.result.bars[index2].close);
+        return;
+      }
+      if (this.measureMode && event.key === "Escape") {
+        event.preventDefault();
+        this.measureMode = false;
+        this.measurement = null;
+        this.hover = null;
+        this.draw();
+        return;
+      }
+      if (this.measureMode && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        if (this.geometry) this.markMeasurement(this.hover ?? this.geometry.start + this.geometry.size - 1);
+        return;
+      }
+      if (event.key === "Escape" && this.focusDialog?.open) return;
+      if (event.key === "Escape" && this.hover !== null) {
+        event.preventDefault();
+        this.clearHover();
+        return;
+      }
       const bars = this.result?.bars || this.result?.points;
       if (!bars?.length || !this.geometry || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
@@ -7226,52 +8519,158 @@
       else if (event.key === "End") index = bars.length - 1;
       else index += event.key === "ArrowLeft" ? -1 : 1;
       this.hover = Math.max(0, Math.min(bars.length - 1, index));
+      this.cursorY = null;
+      this.previewMeasurement(this.hover);
       if (this.period !== "minute") {
         if (this.hover < this.geometry.start) this.offset = bars.length - this.count - this.hover;
         if (this.hover >= this.geometry.start + this.geometry.size) this.offset = bars.length - this.hover - 1;
       }
       this.draw();
     }
+    paintMeasurement(bars) {
+      this.measurePanel.hidden = !this.measureMode;
+      if (!this.measureMode) return null;
+      const selection = this.measurement;
+      const anchor = selection ? bars.findIndex((bar) => bar.date === selection.anchor) : -1;
+      const end = selection ? bars.findIndex((bar) => bar.date === selection.end) : -1;
+      const visible = anchor >= 0 && end >= 0;
+      this.measureValues.hidden = this.tools["reset-measure"].hidden = !visible;
+      if (!visible) {
+        this.measurement = null;
+        setText(this.measureStatus, "\u5728\u56FE\u4E0A\u9009\u8D77\u70B9\uFF0C\u6216\u6309\u56DE\u8F66\u53D6\u5F53\u524D K \u7EBF");
+        return null;
+      }
+      const from = bars[anchor], to = bars[end];
+      setText(this.measureStatus, selection.locked ? from.date + " \u2192 " + to.date : from.date + " \u8D77 \xB7 \u9009\u62E9\u7EC8\u70B9");
+      const difference = to.close - from.close;
+      const change = from.close ? difference / Math.abs(from.close) * 100 : null;
+      const start = Math.min(anchor, end), finish = Math.max(anchor, end);
+      const range = bars.slice(start, finish + 1);
+      const quantity = range.every((bar) => Number.isFinite(bar.volume)) ? range.reduce((sum, bar) => sum + bar.volume, 0) : null;
+      const metrics = {
+        change: (difference > 0 ? "+" : difference < 0 ? "\u2212" : "") + marketPrice(Math.abs(difference), this.code),
+        percent: percent(change),
+        bars: range.length + " \u6839",
+        volume: volume(quantity, this.result.volumeUnit)
+      };
+      for (const value of this.measureValues.querySelectorAll("[data-measure]")) {
+        const key = value.dataset.measure;
+        setText(value, metrics[key]);
+        if (key === "change" || key === "percent") setAttributeValue(value, "data-tone", tone(difference));
+      }
+      return { anchor, end };
+    }
+    paintNavigator(bars, start, end, color) {
+      const palette = [
+        "--chart-axis",
+        "--chart-volume-fill",
+        "--chart-selection",
+        "--chart-navigator-line",
+        "--chart-navigator-outside",
+        "--chart-badge",
+        "--blue"
+      ];
+      const key = [
+        bars,
+        start,
+        end,
+        this.navigator.clientWidth,
+        this.navigator.clientHeight,
+        window.devicePixelRatio,
+        ...palette.map(color)
+      ];
+      if (key.every((value, index) => value === this.navigatorKey?.[index])) return;
+      this.navigatorKey = key;
+      this.navigatorGeometry = drawChartNavigator(this.navigator, bars, start, end, color);
+    }
+    placeMeasurement(bars, selection) {
+      const { width, top, bottom, right, start, size, nearest, priceY } = this.geometry;
+      const panel = this.measurePanel;
+      const leftSide = selection && selection.anchor >= start + size / 2;
+      setAttributeValue(panel, "data-side", leftSide ? "left" : "right");
+      const gutter = Math.ceil(width - right + 8);
+      panel.style.setProperty("--chart-plot-gutter", gutter + "px");
+      const topEdge = top + 8;
+      let position2 = topEdge;
+      if (selection) {
+        const height = panel.offsetHeight;
+        const left = leftSide ? 9 : width - gutter - 7 - panel.offsetWidth;
+        const first = nearest(left), last = nearest(left + panel.offsetWidth);
+        const bottomEdge = bottom - height - 8;
+        if (bottomEdge > topEdge) {
+          let upperOverlap = 0, lowerOverlap = 0;
+          for (let index = first; index <= last; index++) {
+            const high = priceY(bars[index].high), low = priceY(bars[index].low);
+            upperOverlap += Math.max(0, Math.min(low, topEdge + height) - Math.max(high, topEdge));
+            lowerOverlap += Math.max(0, Math.min(low, bottomEdge + height) - Math.max(high, bottomEdge));
+          }
+          if (upperOverlap > lowerOverlap + 4) position2 = bottomEdge;
+        }
+      }
+      panel.style.setProperty("--chart-measure-top", Math.round(position2) + "px");
+    }
     draw() {
       const isMinute = this.period === "minute";
       const bars = this.result?.bars || [];
       const ready = isMinute ? Boolean(this.result?.points?.length) : bars.length > 0;
-      this.root.setAttribute("aria-busy", String(Boolean(this.loading)));
-      for (const button of this.root.querySelectorAll("[data-period]")) button.setAttribute("aria-pressed", String(button.dataset.period === this.period));
+      const scope = this.active && ready && !isMinute ? levelScope(this.code, this.result) : null;
+      this.levels.context(scope, this.active, isMinute);
+      setAttributeValue(this.root, "aria-busy", String(Boolean(this.loading)));
+      setAttributeValue(this.root, "data-chart-period", this.period);
+      for (const button2 of this.root.querySelectorAll(".market-periods button")) setAttributeValue(button2, "aria-pressed", String(button2.dataset.period === this.period));
+      this.tools.measure.hidden = isMinute;
+      this.tools.measure.disabled = !ready;
+      this.tools.volume.disabled = !ready;
+      setAttributeValue(this.tools.measure, "aria-pressed", String(this.measureMode));
+      setAttributeValue(this.tools.volume, "aria-pressed", String(this.showVolume));
+      setAttributeValue(this.tools.volume, "title", this.showVolume ? "\u9690\u85CF\u6210\u4EA4\u91CF" : "\u663E\u793A\u6210\u4EA4\u91CF");
+      setAttributeValue(this.tools.focus, "aria-pressed", String(Boolean(this.focusDialog)));
+      setText(this.tools.focus, this.focusDialog ? "\u9000\u51FA\u4E13\u6CE8" : "\u4E13\u6CE8");
+      setAttributeValue(this.tools.focus, "title", this.focusDialog ? "\u9000\u51FA\u56FE\u8868\u4E13\u6CE8\u89C6\u56FE" : "\u8FDB\u5165\u56FE\u8868\u4E13\u6CE8\u89C6\u56FE");
+      if (this.measureMode) this.canvas.dataset.measuring = "true";
+      else delete this.canvas.dataset.measuring;
+      const measurement = this.paintMeasurement(bars);
       this.root.querySelector(".market-retry").disabled = Boolean(this.loading);
       const basis = isMinute ? "\u5E38\u89C4\u5206\u65F6" : this.result?.adjusted ? "\u524D\u590D\u6743" : this.basis === "raw" ? "\u4E0D\u590D\u6743" : "\u4E0D\u590D\u6743\uFF08\u6E90\u672A\u63D0\u4F9B\u524D\u590D\u6743\uFF09";
-      this.root.querySelector(".market-chart-basis").textContent = ready ? basis + " \xB7 \u6210\u4EA4\u91CF/" + this.result.volumeUnit : "";
+      setText(this.root.querySelector(".market-chart-basis"), ready ? basis + " \xB7 \u6210\u4EA4\u91CF/" + this.result.volumeUnit : "");
       this.empty.hidden = ready;
-      this.empty.textContent = this.loading ? "\u6B63\u5728\u83B7\u53D6\u8D70\u52BF\u2026" : this.error || "\u6682\u65E0\u8D70\u52BF";
+      setText(this.empty, this.loading ? "\u6B63\u5728\u83B7\u53D6\u8D70\u52BF\u2026" : this.error || "\u6682\u65E0\u8D70\u52BF");
       const zone = this.code.startsWith("gb_") ? "\u7F8E\u4E1C\u65F6\u95F4" : this.code.startsWith("rt_hk") ? "\u9999\u6E2F\u65F6\u95F4" : "\u5317\u4EAC\u65F6\u95F4";
       const latest = isMinute && ready ? this.result.date + " " + minuteText(this.result.points[this.result.points.length - 1].minute) + " " + zone : bars[bars.length - 1]?.date;
       const source = this.result?.source || "\u817E\u8BAF\u516C\u5F00\u884C\u60C5";
       const status = ready ? [source, this.result.fallbackFrom ? "\u81EA\u6709\u6E90\u56DE\u9000" : "", "\u6570\u636E\u622A\u81F3 " + latest, "\u53EF\u80FD\u5EF6\u8FDF"].filter(Boolean).join(" \xB7 ") : "";
-      this.status.textContent = [status, this.loading ? "\u6B63\u5728\u66F4\u65B0\u2026" : this.error ? this.error + (ready ? " \xB7 \u4FDD\u7559\u4E0A\u6B21\u6570\u636E" : " \xB7 \u70B9\u51FB\u5237\u65B0\u91CD\u8BD5") : ""].filter(Boolean).join(" \xB7 ");
+      setText(this.status, [status, this.loading ? "\u6B63\u5728\u66F4\u65B0\u2026" : this.error ? this.error + (ready ? " \xB7 \u4FDD\u7559\u4E0A\u6B21\u6570\u636E" : " \xB7 \u70B9\u51FB\u5237\u65B0\u91CD\u8BD5") : ""].filter(Boolean).join(" \xB7 "));
       this.offset = Math.max(0, Math.min(Math.max(0, bars.length - this.count), this.offset));
       this.range.max = String(Math.max(0, bars.length - this.count));
       this.range.value = String(Number(this.range.max) - this.offset);
       this.range.disabled = !ready || bars.length <= this.count;
-      this.root.querySelector('[data-zoom="in"]').disabled = !ready || this.count <= 20;
-      this.root.querySelector('[data-zoom="out"]').disabled = !ready || this.count >= 160;
+      setText(this.rangeCount, bars.length ? "\u663E\u793A " + Math.min(this.count, bars.length) + " / " + bars.length + " \u6839" : "");
+      this.root.querySelector('[data-zoom="in"]').disabled = !ready || Math.min(this.count, bars.length) <= minBars;
+      this.root.querySelector('[data-zoom="out"]').disabled = !ready || this.count >= Math.min(maxBars, bars.length);
       this.root.querySelector(".market-latest").disabled = !ready || this.offset === 0;
-      this.root.querySelector(".market-chart-range").hidden = isMinute;
+      this.root.querySelector(".market-chart-range").hidden = isMinute || !ready;
       this.adjustment.hidden = isMinute;
-      for (const button of this.root.querySelectorAll("[data-zoom], .market-latest")) button.hidden = isMinute;
+      for (const button2 of this.root.querySelectorAll("[data-zoom], .market-latest")) button2.hidden = isMinute;
       const width = this.canvas.clientWidth;
       if (!width) return;
       const height = this.canvas.clientHeight, ratio = Math.min(devicePixelRatio || 1, 3);
-      this.canvas.width = Math.round(width * ratio);
-      this.canvas.height = Math.round(height * ratio);
+      const backingWidth = Math.round(width * ratio), backingHeight = Math.round(height * ratio);
+      if (this.canvas.width !== backingWidth) this.canvas.width = backingWidth;
+      if (this.canvas.height !== backingHeight) this.canvas.height = backingHeight;
       const ctx = this.canvas.getContext("2d");
-      ctx.scale(ratio, ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
       this.geometry = null;
-      const stats = this.root.querySelector(".market-chart-stats");
-      const ma = this.root.querySelector(".market-ma");
-      ma.hidden = isMinute;
+      this.stats.hidden = !ready;
+      this.ma.hidden = isMinute || !ready;
+      this.scaleControl.hidden = isMinute || !ready;
+      if (isMinute || !ready) this.root.removeAttribute("data-scale-mode");
       if (!ready) {
-        stats.replaceChildren();
-        ma.replaceChildren();
+        this.navigatorKey = this.navigatorGeometry = null;
+        if (this.statCells) {
+          this.stats.replaceChildren();
+          this.statCells = null;
+        }
         this.canvas.setAttribute("aria-label", "\u6682\u65E0" + periods[this.period] + "\u6570\u636E");
         return;
       }
@@ -7281,122 +8680,120 @@
         const result = this.result;
         const index = Math.max(0, Math.min(this.hover ?? result.points.length - 1, result.points.length - 1));
         const point = result.points[index], timestamp = minuteText(point.minute);
-        const change = result.previousClose ? (point.price / result.previousClose - 1) * 100 : null;
-        this.paintStats(stats, [["\u4EA4\u6613\u65E5", result.date], ["\u65F6\u95F4", timestamp], ["\u4EF7\u683C", marketPrice(point.price)], ["\u8F83\u6628\u6536", percent(change)], ["\u6628\u6536", marketPrice(result.previousClose)], ["\u5206\u65F6\u91CF", volume(point.volume, result.volumeUnit)]]);
-        this.geometry = drawMinuteChart(ctx, width, height, result, this.hover === null ? null : index, color);
-        this.canvas.setAttribute("aria-label", `${this.code} \u5206\u65F6\uFF0C${result.date} ${timestamp}\uFF0C\u4EF7\u683C ${marketPrice(point.price)}\uFF0C\u8F83\u6628\u6536 ${percent(change)}\u3002\u5DE6\u53F3\u65B9\u5411\u952E\u67E5\u770B\uFF0CHome \u548C End \u8DF3\u81F3\u9996\u5C3E`);
+        const change2 = result.previousClose ? (point.price / result.previousClose - 1) * 100 : null;
+        this.paintStats(minuteFields, [result.date, timestamp, marketPrice(point.price, this.code), percent(change2), marketPrice(result.previousClose, this.code), volume(point.volume, result.volumeUnit)], change2);
+        this.geometry = drawMinuteChart(ctx, width, height, result, this.hover === null ? null : index, color, this.showVolume);
+        this.canvas.setAttribute("aria-label", `${this.code} \u5206\u65F6\uFF0C${result.date} ${timestamp}\uFF0C\u4EF7\u683C ${marketPrice(point.price, this.code)}\uFF0C\u8F83\u6628\u6536 ${percent(change2)}\u3002\u5DE6\u53F3\u65B9\u5411\u952E\u67E5\u770B\uFF0CHome \u548C End \u8DF3\u81F3\u9996\u5C3E`);
         return;
       }
       const end = bars.length - this.offset, start = Math.max(0, end - this.count);
-      const visible = bars.slice(start, end), size = visible.length;
       const selected = Math.max(start, Math.min(end - 1, this.hover ?? end - 1));
       const bar = bars[selected];
-      this.paintStats(stats, [["\u65E5\u671F", bar.date], ["\u5F00", marketPrice(bar.open)], ["\u9AD8", marketPrice(bar.high)], ["\u4F4E", marketPrice(bar.low)], ["\u6536", marketPrice(bar.close)], ["\u6DA8\u8DCC", percent(chartChange(bars, selected))], ["\u91CF", volume(bar.volume, this.result.volumeUnit)]]);
-      ma.replaceChildren();
-      for (const [index, length] of [5, 10, 20].entries()) {
-        const label = document.createElement("span");
-        label.className = "market-ma-" + index;
-        label.textContent = "MA" + length + " " + marketPrice(movingAverage(bars, selected, length));
-        ma.append(label);
+      const change = chartChange(bars, selected);
+      this.paintStats(candleFields, [
+        bar.date,
+        marketPrice(bar.open, this.code),
+        marketPrice(bar.high, this.code),
+        marketPrice(bar.low, this.code),
+        marketPrice(bar.close, this.code),
+        percent(change),
+        volume(bar.volume, this.result.volumeUnit)
+      ], change);
+      setAttributeValue(this.range, "aria-valuetext", bars[start].date + " \u81F3 " + bars[end - 1].date);
+      if (this.averageBars !== bars) {
+        this.averageBars = bars;
+        this.averages = averageLengths.map((length) => bars.map((_bar, index) => movingAverage(bars, index, length)));
       }
-      const ink = color("--chart-ink"), muted = color("--muted"), line = color("--line");
-      const rise = color("--chart-rise"), fall = color("--chart-fall");
-      const left = 8, right = 77, top = 12, bottom = height - 82, volumeTop = height - 59, volumeBottom = height - 22;
-      const plotWidth = Math.max(20, width - left - right), step = plotWidth / size;
-      const values = [];
-      for (const item of visible) values.push(item.low, item.high);
-      for (let index = start; index < end; index++) {
-        for (const length of [5, 10, 20]) {
-          const value = movingAverage(bars, index, length);
-          if (value != null) values.push(value);
-        }
-      }
-      const rawMin = Math.min(...values), rawMax = Math.max(...values);
-      const padding = Math.max((rawMax - rawMin) * 0.08, Math.abs(rawMax) * 2e-3, 0.01);
-      const min = rawMin - padding, max = rawMax + padding;
-      const tickDigits = max - min < 0.1 ? 4 : max - min < 1 ? 3 : 2;
-      const y = (value) => bottom - (value - min) / (max - min) * (bottom - top);
-      const x = (index) => left + (index - start + 0.5) * step;
-      ctx.font = "10px system-ui, sans-serif";
-      ctx.textBaseline = "middle";
-      for (let index = 0; index <= 4; index++) {
-        const value = min + (max - min) * index / 4, py = y(value);
-        ctx.strokeStyle = line;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(left, py);
-        ctx.lineTo(left + plotWidth, py);
-        ctx.stroke();
-        ctx.fillStyle = muted;
-        ctx.fillText(fmt(value, tickDigits), left + plotWidth + 7, py);
-      }
-      const maxVolume = Math.max(1, ...visible.map((item) => item.volume || 0));
-      ctx.fillStyle = muted;
-      ctx.fillText("\u6210\u4EA4\u91CF", left, volumeTop - 10);
-      ctx.textAlign = "right";
-      ctx.fillText(compactVolume(maxVolume), width - 3, volumeTop);
-      ctx.textAlign = "left";
-      for (let index = start; index < end; index++) {
-        const item = bars[index], px = x(index), body = Math.max(1, step * 0.62);
-        ctx.strokeStyle = ctx.fillStyle = item.close >= item.open ? rise : fall;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(px, y(item.high));
-        ctx.lineTo(px, y(item.low));
-        ctx.stroke();
-        const py = Math.min(y(item.open), y(item.close)), bodyHeight = Math.max(1, Math.abs(y(item.close) - y(item.open)));
-        if (item.close > item.open && body > 3) ctx.strokeRect(px - body / 2, py, body, bodyHeight);
-        else ctx.fillRect(px - body / 2, py, body, bodyHeight);
-        if (item.volume > 0) ctx.fillRect(px - body / 2, volumeBottom - item.volume / maxVolume * (volumeBottom - volumeTop), body, Math.max(1, item.volume / maxVolume * (volumeBottom - volumeTop)));
-      }
-      for (const [lineIndex, length] of [5, 10, 20].entries()) {
-        ctx.beginPath();
-        ctx.strokeStyle = averageColors[lineIndex];
-        ctx.lineWidth = 1.2;
-        let begun = false;
-        for (let index = start; index < end; index++) {
-          const value = movingAverage(bars, index, length);
-          if (value == null) continue;
-          if (begun) ctx.lineTo(x(index), y(value));
-          else {
-            ctx.moveTo(x(index), y(value));
-            begun = true;
-          }
-        }
-        ctx.stroke();
-      }
-      if (this.hover != null) {
-        ctx.strokeStyle = muted;
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath();
-        ctx.moveTo(x(selected), top);
-        ctx.lineTo(x(selected), volumeBottom);
-        ctx.moveTo(left, y(bar.close));
-        ctx.lineTo(left + plotWidth, y(bar.close));
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = ink;
-        ctx.beginPath();
-        ctx.arc(x(selected), y(bar.close), 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = muted;
-      ctx.fillText(visible[0].date, left, height - 7);
-      ctx.textAlign = "right";
-      ctx.fillText(visible[visible.length - 1].date, left + plotWidth, height - 7);
-      this.canvas.setAttribute("aria-label", `${this.code} ${chartPeriods[this.period]}\uFF0C${bar.date}\uFF0C\u5F00 ${marketPrice(bar.open)}\uFF0C\u9AD8 ${marketPrice(bar.high)}\uFF0C\u4F4E ${marketPrice(bar.low)}\uFF0C\u6536 ${marketPrice(bar.close)}\uFF0C\u6210\u4EA4\u91CF ${volume(bar.volume, this.result.volumeUnit)}\u3002\u5DE6\u53F3\u65B9\u5411\u952E\u67E5\u770B\uFF0CHome \u548C End \u8DF3\u81F3\u9996\u5C3E`);
-      this.geometry = { start, size, plotWidth, width };
+      const averages = this.averages.map((values, index) => {
+        const button2 = this.averageButtons[index];
+        const enabled = !this.hiddenAverages.has(averageLengths[index]);
+        const current = marketPrice(values[selected], this.code);
+        setAttributeValue(button2, "aria-pressed", String(enabled));
+        setAttributeValue(button2, "title", "MA" + averageLengths[index] + " " + current);
+        setAttributeValue(button2, "aria-description", "\u5F53\u524D\u8BFB\u6570 " + current);
+        setText(button2.querySelector("b"), current);
+        return enabled ? values : [];
+      });
+      const reference = bars[start];
+      const canPercent = Number.isFinite(reference.close) && reference.close > 0;
+      const canLog = bars.slice(start, end).every((candle) => candle.low > 0) && averages.every((series) => series.slice(start, end).every((value) => value === null || value > 0));
+      this.scaleSelect.options[1].disabled = !canPercent;
+      this.scaleSelect.options[2].disabled = !canLog;
+      const disabledScales = [];
+      if (!canPercent) disabledScales.push("\u6DA8\u8DCC\u5E45\u9700\u8981\u6B63\u6570\u57FA\u51C6\u4EF7");
+      if (!canLog) disabledScales.push("\u5BF9\u6570\u523B\u5EA6\u53EA\u652F\u6301\u6B63\u4EF7\u683C");
+      setAttributeValue(this.scaleSelect, "title", disabledScales.join(" \xB7 ") || "\u9009\u62E9\u4EF7\u683C\u8F74\u523B\u5EA6");
+      const fallback = this.scaleMode === "log" && !canLog ? "\u5B58\u5728\u975E\u6B63\u4EF7\u683C" : this.scaleMode === "percent" && !canPercent ? "\u9996\u6839\u6536\u76D8\u4EF7\u4E0D\u53EF\u4F5C\u57FA\u51C6" : "";
+      if (fallback) this.scaleMode = "linear";
+      const colors = {
+        ink: color("--chart-ink"),
+        muted: color("--muted"),
+        surface: color("--surface") || color("--paper"),
+        grid: color("--chart-grid"),
+        axis: color("--chart-axis"),
+        priceFill: color("--chart-price-fill"),
+        volumeFill: color("--chart-volume-fill"),
+        selection: color("--chart-selection"),
+        crosshair: color("--chart-crosshair"),
+        measurement: color("--chart-measurement"),
+        level: color("--chart-level"),
+        badge: color("--chart-badge"),
+        badgeText: color("--chart-badge-text"),
+        rise: color("--chart-rise"),
+        fall: color("--chart-fall")
+      };
+      const minPriceDigits = this.code.startsWith("rt_hk") ? 3 : 2;
+      this.geometry = drawCandles(ctx, {
+        width,
+        height,
+        bars,
+        start,
+        count: end - start,
+        hover: this.hover === null ? null : selected,
+        averages,
+        averageColors: averageLengths.map((length) => color("--chart-ma-" + length)),
+        colors,
+        formatPrice: fmt,
+        formatMark: (value) => marketPrice(value, this.code),
+        formatVolume: compactVolume,
+        volumeUnit: this.result.volumeUnit,
+        minPriceDigits,
+        measurement,
+        showVolume: this.showVolume,
+        scaleMode: this.scaleMode,
+        referencePrice: reference.close,
+        pointerY: this.hover === null ? null : this.cursorY,
+        priceLevels: this.levels.entries
+      });
+      const mode = this.geometry?.effectiveScale || this.scaleMode;
+      const currency3 = this.code.startsWith("rt_hk") ? "HKD" : this.code.startsWith("gb_") ? "USD" : "CNY";
+      if (this.scaleSelect.value !== mode) this.scaleSelect.value = mode;
+      setAttributeValue(this.root, "data-scale-mode", mode);
+      setText(this.scaleContext, mode === "percent" ? "\u57FA\u51C6 " + reference.date + " \u6536 " + marketPrice(reference.close, this.code) : mode === "log" ? currency3 + " \xB7 \u5BF9\u6570" : fallback ? currency3 + " \xB7 " + fallback : currency3);
+      setText(this.cursorKind, this.geometry?.cursorFromPointer || this.hover === null ? "\u5149\u6807\u4EF7" : "\u6536\u76D8\u5B9A\u4F4D");
+      setText(this.cursorPrice, marketPrice(this.geometry?.cursorPrice, this.code));
+      if (this.geometry && this.measureMode) this.placeMeasurement(bars, measurement);
+      this.levels.paint(this.geometry);
+      this.paintNavigator(bars, start, end, color);
+      this.canvas.setAttribute("aria-label", `${this.code} ${chartPeriods[this.period]}\uFF0C${bar.date}\uFF0C\u5F00 ${marketPrice(bar.open, this.code)}\uFF0C\u9AD8 ${marketPrice(bar.high, this.code)}\uFF0C\u4F4E ${marketPrice(bar.low, this.code)}\uFF0C\u6536 ${marketPrice(bar.close, this.code)}\uFF0C\u6210\u4EA4\u91CF ${volume(bar.volume, this.result.volumeUnit)}\u3002\u5DE6\u53F3\u65B9\u5411\u952E\u67E5\u770B\uFF0CHome \u548C End \u8DF3\u81F3\u9996\u5C3E`);
     }
-    paintStats(root, values) {
-      root.replaceChildren();
-      for (const [label, value] of values) {
-        const cell = document.createElement("span");
-        const small = document.createElement("small");
-        small.textContent = label;
-        const strong = document.createElement("b");
-        strong.textContent = value;
-        cell.append(small, strong);
-        root.append(cell);
+    paintStats(fields2, values, change) {
+      if (!this.statCells || this.statFields !== fields2) {
+        this.statFields = fields2;
+        this.statCells = Object.entries(fields2).map(([metric, label]) => {
+          const cell = document.createElement("span");
+          cell.dataset.metric = metric;
+          const name = document.createElement("small");
+          const readout = document.createElement("b");
+          name.textContent = label;
+          cell.append(name, readout);
+          return cell;
+        });
+        this.stats.replaceChildren(...this.statCells);
+      }
+      for (const [index, cell] of this.statCells.entries()) {
+        if (cell.dataset.metric === "close" || cell.dataset.metric === "change") setAttributeValue(cell, "data-tone", tone(change));
+        setText(cell.lastElementChild, values[index]);
       }
     }
   };
@@ -7446,6 +8843,7 @@
       hour: "2-digit",
       minute: "2-digit",
       second: detailed ? "2-digit" : void 0,
+      hour12: false,
       hourCycle: "h23"
     }));
     return shortDateFormats.get(key).format(value);
@@ -7552,7 +8950,7 @@
           header.append(col);
         }
         const body = table.createTBody();
-        const rows = Array.from({ length: depth }, (_, index) => {
+        const rows = Array.from({ length: depth }, (_2, index) => {
           const row = body.insertRow();
           row.insertCell().textContent = prefix + (index + 1);
           return { price: row.insertCell(), size: row.insertCell() };
@@ -7575,6 +8973,7 @@
       this.scope = "stock";
       this.visible = 5;
       this.translations = /* @__PURE__ */ new Map();
+      this.translationBackoff = /* @__PURE__ */ new Map();
       this.translating = /* @__PURE__ */ new Set();
       this.title = root.querySelector(".market-news-context");
       this.status = root.querySelector(".market-news-status");
@@ -7594,14 +8993,17 @@
       this.test.onclick = () => this.updatePreference("test", null, this.test);
       this.resource = new PanelResource((record) => this.render(record));
       this.scopeButtons = root.querySelectorAll("[data-news-scope]");
-      for (const button of this.scopeButtons) {
-        button.onclick = () => this.setScope(button.dataset.newsScope);
+      for (const button2 of this.scopeButtons) {
+        button2.onclick = () => this.setScope(button2.dataset.newsScope);
       }
       this.more.onclick = () => {
         this.visible = this.visible >= this.visibleArticles().length ? 5 : this.visible + 5;
         this.paintArticles(this.articles);
       };
-      this.refresh.onclick = () => this.load(true);
+      this.refresh.onclick = () => {
+        this.translationBackoff.clear();
+        this.load(true);
+      };
     }
     setScope(scope) {
       if (this.scope !== scope) this.visible = 5;
@@ -7628,8 +9030,8 @@
       setText(this.title, scope === "market" ? "\u5E02\u573A\u52A8\u6001" : name);
       const hideFollow = scope === "market";
       if (this.follow.hidden !== hideFollow) this.follow.hidden = hideFollow;
-      for (const button of this.scopeButtons) {
-        setAttributeValue(button, "aria-pressed", String(button.dataset.newsScope === scope));
+      for (const button2 of this.scopeButtons) {
+        setAttributeValue(button2, "aria-pressed", String(button2.dataset.newsScope === scope));
       }
       this.resource.update({ key, active: this.active, request: () => this.request(scope === "market" ? "market" : "stock", code, force), interval: 3e5, force });
     }
@@ -7661,10 +9063,10 @@
       const languages = { en: "\u82F1\u6587", ja: "\u65E5\u6587", fr: "\u6CD5\u6587", de: "\u5FB7\u6587" };
       for (const item of visible.slice(0, this.visible)) {
         const row = element("li");
-        const button = element("button", "", "market-news-article");
-        button.type = "button";
-        button.dataset.article = item.id;
-        button.title = "\u5728\u6D4F\u89C8\u5668\u6253\u5F00\u539F\u6587";
+        const button2 = element("button", "", "market-news-article");
+        button2.type = "button";
+        button2.dataset.article = item.id;
+        button2.title = "\u5728\u6D4F\u89C8\u5668\u6253\u5F00\u539F\u6587";
         const meta = element("span", "", "market-news-meta");
         const date = element("time", shortDate(item.publishedAt, "Asia/Shanghai"));
         date.dateTime = new Date(item.publishedAt).toISOString();
@@ -7684,11 +9086,11 @@
         };
         if (this.preferences?.autoTranslate && item.language !== "zh") {
           if (this.translations.has(item.id)) showTranslation(this.translations.get(item.id));
-          else if (!this.translating.has(item.id)) translations.push(item.id);
+          else if (!this.translating.has(item.id) && (this.translationBackoff.get(item.id) || 0) <= Date.now()) translations.push(item.id);
         }
-        button.append(meta, headline, original);
-        button.onclick = () => this.open(item.id);
-        row.append(button);
+        button2.append(meta, headline, original);
+        button2.onclick = () => this.open(item.id);
+        row.append(button2);
         this.list.append(row);
       }
       this.more.hidden = visible.length <= 5;
@@ -7698,14 +9100,27 @@
       if (batch.length) {
         for (const id of batch) this.translating.add(id);
         this.translate(batch).then((result) => {
-          for (const id of batch) this.translations.set(id, result[id] || "");
+          let updated = false;
+          const retryAt = Date.now() + 15e3;
+          for (const id of batch) {
+            if (result && result[id]) {
+              this.translations.set(id, result[id]);
+              this.translationBackoff.delete(id);
+              updated = true;
+            } else {
+              this.translationBackoff.set(id, retryAt);
+            }
+          }
           while (this.translations.size > 180) this.translations.delete(this.translations.keys().next().value);
-          if (this.active && this.preferences.autoTranslate) {
+          while (this.translationBackoff.size > 180) this.translationBackoff.delete(this.translationBackoff.keys().next().value);
+          if (updated && this.active && this.preferences.autoTranslate) {
             const focused = this.list.querySelector("button:focus")?.dataset.article;
             this.paintArticles(this.articles);
             if (focused) this.list.querySelector('[data-article="' + focused + '"]')?.focus({ preventScroll: true });
           }
         }, () => {
+          const retryAt = Date.now() + 15e3;
+          for (const id of batch) this.translationBackoff.set(id, retryAt);
         }).finally(() => {
           for (const id of batch) this.translating.delete(id);
         });
@@ -7727,13 +9142,13 @@
       this.followed.replaceChildren();
       this.followed.append(element("span", stocks.length ? "\u5DF2\u5173\u6CE8 " + stocks.length + " \u53EA" : "\u6682\u65E0\u5173\u6CE8\u7684\u80A1\u7968", "muted"));
       for (const stock of stocks) {
-        const button = element("button", stock.name, "link-button");
-        button.type = "button";
-        button.onclick = () => {
+        const button2 = element("button", stock.name, "link-button");
+        button2.type = "button";
+        button2.onclick = () => {
           this.setScope("stock");
           this.select(stock.code);
         };
-        this.followed.append(button);
+        this.followed.append(button2);
       }
     }
     async updatePreference(operation, value, control) {
@@ -7755,7 +9170,7 @@
   };
 
   // renderer.js
-  var import_market_symbols5 = __toESM(require_market_symbols());
+  var import_market_symbols6 = __toESM(require_market_symbols());
 
   // renderer-modules/feedback-form.js
   function createFeedbackForm({ submit, context, open }) {
@@ -7768,9 +9183,11 @@
     const fields2 = [...form.querySelectorAll("input, textarea, select")];
     let busy = false;
     let clientId;
-    form.addEventListener("input", () => {
+    const resetClientId = () => {
       if (!busy) clientId = void 0;
-    });
+    };
+    form.addEventListener("input", resetClientId);
+    form.addEventListener("change", resetClientId);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (busy || !form.reportValidity()) return;
@@ -7854,7 +9271,7 @@
   var sideLabel = { buy: "\u4E70\u5165", sell: "\u5356\u51FA" };
   var number = (value) => formatNumber.format(value);
   var amount = (value) => formatAmount.format(value);
-  function mountOrderbookPanel(view, { api: api2, toast: toast2, selected }) {
+  function mountOrderbookPanel(view, { api: api2, toast: toast2, selected, statusChanged }) {
     const get = (name) => view.querySelector("#ob-" + name);
     const source = get("source"), strategy = get("strategy"), form = get("setup");
     const inputs = Object.fromEntries(Object.entries(fields).map(([key, label]) => {
@@ -7900,6 +9317,7 @@
     function show(next) {
       const previous = viewState;
       viewState = next;
+      statusChanged?.(next);
       needsStatus = false;
       const installed = Boolean(next.version);
       if (installed && next.version !== previous?.version) {
@@ -8102,7 +9520,7 @@
       return { low: minimum, high: maximum, ticks: [.../* @__PURE__ */ new Set([minimum, maximum])], digits: 11 };
     }
     const first = Math.floor(low / step), last = Math.ceil(high / step);
-    const ticks = Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step);
+    const ticks = Array.from({ length: last - first + 1 }, (_2, index) => (first + index) * step);
     const digits = Math.max(0, -exponent + (factor === 2.5 ? 1 : factor === 10 ? -1 : 0));
     return { low: ticks[0], high: ticks.at(-1), ticks, digits };
   }
@@ -8146,8 +9564,8 @@
     const times = Array.from(new Map(points.map((point) => [point.at, point])).values());
     const candidates = [times[0], times.at(-1)];
     for (const fraction of [0.25, 0.5, 0.75]) {
-      const x = bounds.left + (bounds.right - bounds.left) * fraction;
-      candidates.push(times.reduce((best, point) => Math.abs(point.x - x) < Math.abs(best.x - x) ? point : best));
+      const x3 = bounds.left + (bounds.right - bounds.left) * fraction;
+      candidates.push(times.reduce((best, point) => Math.abs(point.x - x3) < Math.abs(best.x - x3) ? point : best));
     }
     const placed = [];
     for (const point of new Set(candidates)) {
@@ -8200,10 +9618,10 @@
     context.textBaseline = "middle";
     context.beginPath();
     axis.ticks.forEach((price, index) => {
-      const y = yAt(price);
-      context.moveTo(bounds.left, y);
-      context.lineTo(bounds.right, y);
-      context.fillText(prices[index], bounds.left - 8, y);
+      const y3 = yAt(price);
+      context.moveTo(bounds.left, y3);
+      context.lineTo(bounds.right, y3);
+      context.fillText(prices[index], bounds.left - 8, y3);
     });
     context.stroke();
     context.textAlign = "left";
@@ -8301,10 +9719,10 @@
     const stocks = () => data2?.state?.stocks || [];
     function makeHeatRow(stockCode) {
       const row = element("li");
-      const button = element("button", "", "dp-heat-grid dp-heat-row");
-      button.type = "button";
-      button.dataset.heatStock = stockCode;
-      button.onclick = () => select(stockCode);
+      const button2 = element("button", "", "dp-heat-grid dp-heat-row");
+      button2.type = "button";
+      button2.dataset.heatStock = stockCode;
+      button2.onclick = () => select(stockCode);
       const heading2 = element("span", "", "dp-stock");
       const name = element("strong");
       const metadata = element("span", "", "dp-stock-meta");
@@ -8317,9 +9735,9 @@
       const bar = element("span", "", "dp-change-bar");
       track.append(bar);
       const change = element("span", "", "dp-change-value");
-      button.append(heading2, track, change);
-      row.append(button);
-      return { row, button, name, delayed, bar, change };
+      button2.append(heading2, track, change);
+      row.append(button2);
+      return { row, button: button2, name, delayed, bar, change };
     }
     function renderHeatmap() {
       const watched = stocks();
@@ -8333,7 +9751,7 @@
       if (sorting.input.value !== "watchlist") {
         const order2 = sorting.input.value;
         const key = (value) => order2 === "magnitude" ? -Math.abs(value) : order2 === "ascending" ? value : -value;
-        rows.sort((a, b) => (Number.isFinite(a.change) ? key(a.change) : Infinity) - (Number.isFinite(b.change) ? key(b.change) : Infinity));
+        rows.sort((a, b2) => (Number.isFinite(a.change) ? key(a.change) : Infinity) - (Number.isFinite(b2.change) ? key(b2.change) : Infinity));
       }
       const available = rows.filter((row) => Number.isFinite(row.change));
       const scale = Math.max(1, ...available.map((row) => Math.ceil(Math.abs(row.change) * 10) / 10));
@@ -8389,11 +9807,11 @@
       if (!plot || position2.x < plot.bounds.left - 4 || position2.x > plot.bounds.right + 4 || position2.y < plot.bounds.top - 4 || position2.y > plot.bounds.bottom + 4) return -1;
       let selected = -1, bestX = Infinity, bestY = Infinity;
       plot.points.forEach((point, index) => {
-        const x = Math.abs(point.x - position2.x), y = Math.abs(point.y - position2.y);
-        if (x < bestX || x === bestX && y < bestY) {
+        const x3 = Math.abs(point.x - position2.x), y3 = Math.abs(point.y - position2.y);
+        if (x3 < bestX || x3 === bestX && y3 < bestY) {
           selected = index;
-          bestX = x;
-          bestY = y;
+          bestX = x3;
+          bestY = y3;
         }
       });
       return selected;
@@ -8409,9 +9827,9 @@
       const time2 = priceTime(point.at, frame.session.zone, point.timePrecision);
       setText(tooltipTime, (point.receivedTime ? "\u672C\u673A\u63A5\u6536 " : "") + time2);
       tooltip.hidden = false;
-      const x = Math.max(5, Math.min(canvas.clientWidth - tooltip.offsetWidth - 5, point.x + 10));
+      const x3 = Math.max(5, Math.min(canvas.clientWidth - tooltip.offsetWidth - 5, point.x + 10));
       const above = point.y - tooltip.offsetHeight - 9;
-      tooltip.style.left = x + "px";
+      tooltip.style.left = x3 + "px";
       tooltip.style.top = (above > 4 ? above : point.y + 9) + "px";
     }
     function renderChart() {
@@ -8549,16 +9967,1320 @@
     };
   }
 
+  // renderer-modules/plugin-workshop.js
+  var plugins = [
+    { id: "pro-market", name: "\u4E13\u4E1A\u770B\u76D8\u5DE5\u4F5C\u53F0", category: "\u884C\u60C5\u5206\u6790", description: "\u8054\u52A8\u56FE\u8868\u3001\u76D8\u53E3\u3001\u884C\u60C5\u4E8B\u4EF6\u548C\u62A5\u4EF7\u56DE\u653E\u3002" },
+    { id: "heatmap", name: "\u81EA\u9009\u70ED\u56FE", category: "\u884C\u60C5\u5206\u6790", description: "\u6309\u5E02\u573A\u548C\u6DA8\u8DCC\u5E45\u6D4F\u89C8\u81EA\u9009\u80A1\u3002" },
+    { id: "replay", name: "\u62A5\u4EF7\u56DE\u653E", category: "\u884C\u60C5\u56DE\u987E", description: "\u56DE\u770B\u725B\u6765\u672C\u6B21\u8FD0\u884C\u4E2D\u7559\u5B58\u7684\u62A5\u4EF7\u6837\u672C\u3002" },
+    { id: "orderbook", name: "\u76D8\u53E3\u6A21\u62DF", category: "\u672C\u5730\u6A21\u62DF", description: "\u7528\u6837\u4F8B\u6216\u81EA\u6709\u76D8\u53E3\u6570\u636E\u6A21\u62DF\u6210\u4EA4\u3002", external: true }
+  ];
+  var catalog2 = new Map(plugins.map((plugin) => [plugin.id, plugin]));
+  var actionClass = "plugin-workshop__button";
+  function button(className = actionClass) {
+    const control = element("button", "", className);
+    control.type = "button";
+    return control;
+  }
+  function makeRow(plugin) {
+    const row = element("li", "", "plugin-workshop__item");
+    row.dataset.pluginId = plugin.id;
+    const icon = element("span", "", "plugin-workshop__icon");
+    icon.setAttribute("aria-hidden", "true");
+    const copy = element("div", "", "plugin-workshop__item-copy");
+    const title = element("h3", plugin.name, "plugin-workshop__item-title");
+    const description = element("p", plugin.description, "plugin-workshop__item-description");
+    const meta = element("div", "", "plugin-workshop__item-meta");
+    const status = element("span", "", "plugin-workshop__status");
+    meta.append(element("span", plugin.category), status);
+    copy.append(title, description, meta);
+    const actions = element("div", "", "plugin-workshop__item-actions");
+    const primary = button(), secondary = button(actionClass + " plugin-workshop__button--quiet");
+    primary.dataset.pluginId = secondary.dataset.pluginId = plugin.id;
+    actions.append(primary, secondary);
+    row.append(icon, copy, actions);
+    return { row, status, primary, secondary };
+  }
+  function setAction(control, action, label, plugin, disabled = false) {
+    control.hidden = !action;
+    if (!action) {
+      delete control.dataset.workshopAction;
+      return;
+    }
+    if (control.dataset.workshopAction !== action) control.dataset.workshopAction = action;
+    if (control.disabled !== disabled) control.disabled = disabled;
+    setText(control, label);
+    setAttributeValue(control, "aria-label", label + " \xB7 " + plugin.name);
+  }
+  function mountPluginWorkshop(root, { api: api2, open, close, confirmUninstall, toast: toast2 }) {
+    const list = $("plugin-workshop-list");
+    const rows = new Map(plugins.map((plugin) => [plugin.id, makeRow(plugin)]));
+    for (const { row } of rows.values()) list.append(row);
+    const filterButtons = [...root.querySelectorAll(".plugin-workshop__tabs button")];
+    const feature = $("plugin-workshop-feature");
+    const featureAction = $("plugin-workshop-feature-action");
+    const featureStatus = $("plugin-workshop-feature-status");
+    const back = $("plugin-workshop-back");
+    let filter = "discover", settings2, visible = false, pending, external, externalError = false;
+    let revision = 0, returnPlugin;
+    function isEnabled(id) {
+      return id === "orderbook" ? Boolean(external?.version) : settings2?.[id] === true;
+    }
+    function paintStatus(node, enabled, label) {
+      setAttributeValue(node, "data-state", enabled ? "enabled" : "available");
+      setText(node, label);
+    }
+    function render2() {
+      const discover = filter === "discover";
+      const featured = catalog2.get("pro-market");
+      const featuredEnabled = isEnabled(featured.id);
+      const count = discover ? plugins.length : plugins.filter((plugin) => isEnabled(plugin.id)).length;
+      feature.hidden = !discover;
+      paintStatus(featureStatus, featuredEnabled, featuredEnabled ? "\u5DF2\u542F\u7528" : "\u672A\u542F\u7528");
+      setAction(featureAction, discover ? featuredEnabled ? "open" : "enable" : null, featuredEnabled ? "\u6253\u5F00\u5DE5\u4F5C\u53F0" : "\u542F\u7528\u63D2\u4EF6", featured, !settings2 || Boolean(pending && !featuredEnabled));
+      for (const control of filterButtons) setAttributeValue(control, "aria-pressed", String(control.dataset.workshopFilter === filter));
+      setText($("plugin-workshop-count"), discover ? count + " \u6B3E\u63D2\u4EF6" : "\u5DF2\u542F\u7528 " + count + " \u6B3E");
+      setText($("plugin-workshop-directory-title"), discover ? "\u66F4\u591A\u63D2\u4EF6" : "\u5DF2\u542F\u7528\u7684\u63D2\u4EF6");
+      list.hidden = count === 0;
+      $("plugin-workshop-empty").hidden = count !== 0;
+      for (const plugin of plugins) {
+        const id = plugin.id;
+        const { row, status, primary, secondary } = rows.get(id);
+        const enabled = isEnabled(id);
+        row.hidden = discover ? id === "pro-market" : !enabled;
+        if (row.hidden) {
+          setAction(primary, null);
+          setAction(secondary, null);
+          continue;
+        }
+        if (plugin.external) {
+          const label = external?.running ? "\u6A21\u62DF\u4E2D" : enabled ? "\u5DF2\u5B89\u88C5" : external ? "\u5F85\u5BFC\u5165" : externalError ? "\u8BFB\u53D6\u5931\u8D25" : "\u8BFB\u53D6\u4E2D";
+          paintStatus(status, enabled, label);
+          if (enabled) {
+            setAction(primary, "open", "\u6253\u5F00", plugin);
+            setAction(secondary, discover ? null : "uninstall", "\u5378\u8F7D", plugin, Boolean(pending || external.running));
+          } else {
+            setAction(primary, "import", "\u5BFC\u5165", plugin, Boolean(pending));
+            setAction(secondary, "open", "\u67E5\u770B", plugin);
+          }
+        } else {
+          paintStatus(status, enabled, enabled ? "\u5DF2\u542F\u7528" : "\u672A\u542F\u7528");
+          setAction(primary, enabled ? "open" : "enable", enabled ? "\u6253\u5F00" : "\u542F\u7528", plugin, !settings2 || Boolean(pending && !enabled));
+          setAction(secondary, !discover && enabled ? "disable" : null, "\u505C\u7528", plugin, Boolean(pending));
+        }
+      }
+    }
+    function setExternal(next) {
+      external = { version: next?.version || null, running: next?.running === true };
+      externalError = false;
+      if (visible) render2();
+    }
+    async function readExternal() {
+      const request = ++revision;
+      try {
+        const next = await api2.orderbook("status");
+        if (request === revision) setExternal(next);
+      } catch {
+        if (request === revision) {
+          externalError = true;
+          render2();
+        }
+      }
+    }
+    async function mutate(plugin, action) {
+      if (pending) return false;
+      pending = plugin.id;
+      if (plugin.external) revision++;
+      render2();
+      let succeeded = false;
+      try {
+        if (plugin.external) {
+          const next = await api2.orderbook(action === "import" ? "install" : "uninstall");
+          setExternal(next);
+          succeeded = action === "uninstall" || Boolean(next.version);
+        } else {
+          const next = await api2.settings({ workshopPlugins: { ...settings2, [plugin.id]: action === "enable" } });
+          settings2 = next.state.settings.workshopPlugins;
+          succeeded = true;
+        }
+      } catch (error) {
+        toast2(error.message);
+      } finally {
+        pending = null;
+        render2();
+      }
+      if (succeeded) {
+        toast2(plugin.name + "\u5DF2" + { enable: "\u542F\u7528", disable: "\u505C\u7528", import: "\u5BFC\u5165", uninstall: "\u5378\u8F7D" }[action]);
+        if (visible && filter === "enabled" && !isEnabled(plugin.id)) filterButtons[1].focus();
+      }
+      return succeeded;
+    }
+    root.addEventListener("click", (event) => {
+      const control = event.target.closest("button");
+      if (!control) return;
+      const { workshopFilter, workshopAction, pluginId } = control.dataset;
+      if (workshopFilter) {
+        filter = workshopFilter;
+        render2();
+        if (control.hidden || $("plugin-workshop-empty").contains(control)) filterButtons[0].focus();
+        return;
+      }
+      const plugin = catalog2.get(pluginId);
+      if (!plugin || !workshopAction) return;
+      if (workshopAction === "open") {
+        if (plugin.external || isEnabled(pluginId)) {
+          returnPlugin = pluginId;
+          open(plugin);
+        }
+        return;
+      }
+      if (workshopAction === "uninstall") {
+        confirmUninstall(plugin, () => mutate(plugin, workshopAction));
+        return;
+      }
+      void mutate(plugin, workshopAction);
+    });
+    back.onclick = () => {
+      close();
+      const previous = returnPlugin === "pro-market" && filter === "discover" ? featureAction : rows.get(returnPlugin)?.primary;
+      (previous && !previous.closest("[hidden]") ? previous : filterButtons[filter === "discover" ? 0 : 1]).focus();
+    };
+    render2();
+    return {
+      update(nextSettings, shown) {
+        const changed = nextSettings && plugins.some(({ id }) => settings2?.[id] !== nextSettings[id]);
+        if (nextSettings) settings2 = nextSettings;
+        const opening = shown && !visible;
+        visible = shown;
+        if (!shown) return;
+        if (opening || changed) render2();
+        if (opening && !pending) void readExternal();
+      },
+      orderbookChanged(next) {
+        revision++;
+        setExternal(next);
+      }
+    };
+  }
+
+  // renderer-modules/pro-market-workspace.js
+  var import_market_symbols5 = __toESM(require_market_symbols());
+  var import_quote_time4 = __toESM(require_quote_time());
+
+  // ../../node_modules/esm-env/true.js
+  var true_default = true;
+
+  // ../../node_modules/esm-env/dev-fallback.js
+  var node_env = globalThis.process?.env?.NODE_ENV;
+  var dev_fallback_default = node_env && !node_env.toLowerCase().startsWith("prod");
+
+  // ../../node_modules/number-flow/dist/ssr-DvIINv8w.mjs
+  var h = String.raw;
+  var m = String.raw;
+  var v = true_default && (() => {
+    try {
+      document.createElement("div").animate({ opacity: 0 }, { easing: "linear(0, 1)" });
+    } catch {
+      return false;
+    }
+    return true;
+  })();
+  var k = true_default && typeof CSS < "u" && CSS.supports && CSS.supports("line-height", "mod(1,1)");
+  var S = true_default && typeof matchMedia < "u" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+  var d = "--_number-flow-d-opacity";
+  var g = "--_number-flow-d-width";
+  var c = "--_number-flow-dx";
+  var u = "--_number-flow-d";
+  var _ = (() => {
+    try {
+      return CSS.registerProperty({
+        name: d,
+        syntax: "<number>",
+        inherits: false,
+        initialValue: "0"
+      }), CSS.registerProperty({
+        name: c,
+        syntax: "<length>",
+        inherits: true,
+        initialValue: "0px"
+      }), CSS.registerProperty({
+        name: g,
+        syntax: "<number>",
+        inherits: false,
+        initialValue: "0"
+      }), CSS.registerProperty({
+        name: u,
+        syntax: "<number>",
+        inherits: true,
+        initialValue: "0"
+      }), true;
+    } catch {
+      return false;
+    }
+  })();
+  var s = "round(nearest, calc(var(--number-flow-mask-height, 0.25em) / 2), 1px)";
+  var t = `calc(${s} * 2)`;
+  var p = "var(--number-flow-mask-width, 0.5em)";
+  var n = `calc(${p} / var(--scale-x))`;
+  var r = "#000 0, transparent 71%";
+  var x = m`:host{display:inline-block;direction:ltr;white-space:nowrap;isolation:isolate;line-height:1}.number,.number__inner{display:inline-block;transform-origin:left top}:host([data-will-change]) :is(.number,.number__inner,.section,.digit,.digit__num,.symbol){will-change:transform}.number{--scale-x:calc(1 + var(${g}) / var(--width));transform:translateX(var(${c})) scaleX(var(--scale-x));margin:0 calc(-1 * ${p});position:relative;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 ${n},#000 calc(100% - ${n}),transparent ),linear-gradient(to bottom,transparent 0,#000 ${t},#000 calc(100% - ${t}),transparent 100% ),radial-gradient(at bottom right,${r}),radial-gradient(at bottom left,${r}),radial-gradient(at top left,${r}),radial-gradient(at top right,${r});-webkit-mask-size:100% calc(100% - ${t} * 2),calc(100% - ${n} * 2) 100%,${n} ${t},${n} ${t},${n} ${t},${n} ${t};-webkit-mask-position:center,center,top left,top right,bottom right,bottom left;-webkit-mask-repeat:no-repeat}.number__inner{padding:${s} ${p};transform:scaleX(calc(1 / var(--scale-x))) translateX(calc(-1 * var(${c})))}:host > :not(.number){z-index:5}.section,.symbol{display:inline-block;position:relative;isolation:isolate}.section::after{content:'\200b';display:inline-block}.section--justify-left{transform-origin:center left}.section--justify-right{transform-origin:center right}.section > [inert],.symbol > [inert]{margin:0 !important;position:absolute !important;z-index:-1}.digit{display:inline-block;position:relative;--c:var(--current) + var(${u})}.digit__num,.number .section::after{padding:${s} 0}.digit__num{display:inline-block;--offset-raw:mod(var(--length) + var(--n) - mod(var(--c),var(--length)),var(--length));--offset:calc( var(--offset-raw) - var(--length) * round(down,var(--offset-raw) / (var(--length) / 2),1) );--y:clamp(-100%,var(--offset) * 100%,100%);transform:translateY(var(--y))}.digit__num[inert]{position:absolute;top:0;left:50%;transform:translateX(-50%) translateY(var(--y))}.digit:not(.is-spinning) .digit__num[inert]{display:none}.symbol__value{display:inline-block;mix-blend-mode:plus-lighter;white-space:pre}.section--justify-left .symbol > [inert]{left:0}.section--justify-right .symbol > [inert]{right:0}.animate-presence{opacity:calc(1 + var(${d}))}`;
+  var M = true_default && typeof HTMLElement < "u" ? HTMLElement : class {
+  };
+  var y = m`:host{display:inline-block;direction:ltr;white-space:nowrap;line-height:1}span{display:inline-block}:host([data-will-change]) span{will-change:transform}.number,.digit{padding:${s} 0}.symbol{white-space:pre}`;
+  var $2 = (e = "") => m`:where(number-flow${e}){line-height:1}number-flow${e} > span{font-kerning:none;display:inline-block;padding:${t} 0}`;
+
+  // ../../node_modules/number-flow/dist/lite.mjs
+  var f = (n2, t2, e) => {
+    const i = document.createElement(n2), [s2, o] = Array.isArray(t2) ? [void 0, t2] : [t2, e];
+    return s2 && Object.assign(i, s2), o == null || o.forEach((a) => i.appendChild(a)), i;
+  };
+  var D = (n2, t2) => {
+    var e;
+    return t2 === "left" ? n2.offsetLeft : (((e = n2.offsetParent instanceof HTMLElement ? n2.offsetParent : null) == null ? void 0 : e.offsetWidth) ?? 0) - n2.offsetWidth - n2.offsetLeft;
+  };
+  var W = (n2) => n2.offsetWidth > 0 && n2.offsetHeight > 0;
+  var X = (n2, t2) => {
+    true_default && typeof HTMLElement < "u" && typeof customElements < "u" && !customElements.get(n2) && customElements.define(n2, t2);
+  };
+  function k2(n2, t2, { reverse: e = false } = {}) {
+    const i = n2.length;
+    for (let s2 = e ? i - 1 : 0; e ? s2 >= 0 : s2 < i; e ? s2-- : s2++)
+      t2(n2[s2], s2);
+  }
+  function z(n2, t2, e, i) {
+    const s2 = t2.formatToParts(n2);
+    e && s2.unshift({ type: "prefix", value: e }), i && s2.push({ type: "suffix", value: i });
+    const o = [], a = [], r3 = [], d2 = [], c2 = {}, p2 = (l2) => `${l2}:${c2[l2] = (c2[l2] ?? -1) + 1}`;
+    let u2 = "", m2 = false, g2 = false;
+    for (const l2 of s2) {
+      u2 += l2.value;
+      const h3 = l2.type === "minusSign" || l2.type === "plusSign" ? "sign" : l2.type;
+      h3 === "integer" ? (m2 = true, a.push(...l2.value.split("").map((_2) => ({ type: h3, value: parseInt(_2) })))) : h3 === "group" ? a.push({ type: h3, value: l2.value }) : h3 === "decimal" ? (g2 = true, r3.push({ type: h3, value: l2.value, key: p2(h3) })) : h3 === "fraction" ? r3.push(...l2.value.split("").map((_2) => ({
+        type: h3,
+        value: parseInt(_2),
+        key: p2(h3),
+        pos: -1 - c2[h3]
+      }))) : (m2 || g2 ? d2 : o).push({
+        type: h3,
+        value: l2.value,
+        key: p2(h3)
+      });
+    }
+    const v3 = [];
+    for (let l2 = a.length - 1; l2 >= 0; l2--) {
+      const h3 = a[l2];
+      v3.unshift(h3.type === "integer" ? {
+        ...h3,
+        key: p2(h3.type),
+        pos: c2[h3.type]
+      } : {
+        ...h3,
+        key: p2(h3.type)
+      });
+    }
+    return {
+      pre: o,
+      integer: v3,
+      fraction: r3,
+      post: d2,
+      valueAsString: u2,
+      value: typeof n2 == "string" ? parseFloat(n2) : n2
+    };
+  }
+  var E = k && v && _;
+  var B = class extends M {
+    constructor() {
+      super(), this.created = false, this.batched = false, this._preUpdated = false;
+      const { animated: t2, ...e } = this.constructor.defaultProps;
+      this._animated = this.computedAnimated = t2, Object.assign(this, e);
+    }
+    get animated() {
+      return this._animated;
+    }
+    set animated(t2) {
+      var e;
+      this.animated !== t2 && (this._animated = t2, (e = this.shadowRoot) == null || e.getAnimations().forEach((i) => i.finish()));
+    }
+    /**
+     * @internal
+     */
+    set data(t2) {
+      var r3, d2;
+      if (t2 == null || t2 === this._data)
+        return;
+      const { pre: e, integer: i, fraction: s2, post: o, value: a } = t2;
+      if (this.created) {
+        const c2 = this._data;
+        this._data = t2, this.computedTrend = typeof this.trend == "function" ? this.trend(c2.value, a) : this.trend, this.computedAnimated = E && this._animated && (!this.respectMotionPreference || !((r3 = S) != null && r3.matches)) && // https://github.com/barvian/number-flow/issues/9
+        W(this) && // https://github.com/barvian/number-flow/issues/165
+        this.ownerDocument.visibilityState === "visible", (d2 = this.plugins) == null || d2.forEach((p2) => {
+          var u2;
+          return (u2 = p2.onUpdate) == null ? void 0 : u2.call(p2, t2, c2, this);
+        }), this.batched || this.willUpdate(), this._pre.update(e), this._num.update({ integer: i, fraction: s2 }), this._post.update(o), this.batched || this.didUpdate();
+      } else {
+        this._data = t2, this.attachShadow({ mode: "open" });
+        try {
+          this._internals ?? (this._internals = this.attachInternals()), this._internals.role = "img";
+        } catch {
+        }
+        const c2 = document.createElement("style");
+        this.nonce && (c2.nonce = this.nonce), c2.textContent = x, this.shadowRoot.appendChild(c2), this._pre = new U(this, e, {
+          justify: "right",
+          part: "left"
+        }), this.shadowRoot.appendChild(this._pre.el), this._num = new F(this, i, s2), this.shadowRoot.appendChild(this._num.el), this._post = new U(this, o, {
+          justify: "left",
+          part: "right"
+        }), this.shadowRoot.appendChild(this._post.el), this.created = true;
+      }
+      try {
+        this._internals.ariaLabel = t2.valueAsString;
+      } catch {
+      }
+    }
+    /**
+     * @internal
+     */
+    willUpdate() {
+      var t2;
+      this._preUpdated = E && this._animated && (!this.respectMotionPreference || !((t2 = S) != null && t2.matches)) && this.ownerDocument.visibilityState === "visible", this._preUpdated && (this._pre.willUpdate(), this._num.willUpdate(), this._post.willUpdate());
+    }
+    /**
+     * @internal
+     */
+    didUpdate() {
+      if (!this.computedAnimated || !this._preUpdated)
+        return;
+      this._abortAnimationsFinish ? this._abortAnimationsFinish.abort() : this.dispatchEvent(new Event("animationsstart")), this._pre.didUpdate(), this._num.didUpdate(), this._post.didUpdate();
+      const t2 = new AbortController();
+      Promise.all(this.shadowRoot.getAnimations().map((e) => e.finished)).then(() => {
+        t2.signal.aborted || (this.dispatchEvent(new Event("animationsfinish")), this._abortAnimationsFinish = void 0);
+      }), this._abortAnimationsFinish = t2;
+    }
+  };
+  B.defaultProps = {
+    transformTiming: {
+      duration: 900,
+      // Make sure to keep this minified:
+      easing: "linear(0,.005,.019,.039,.066,.096,.129,.165,.202,.24,.278,.316,.354,.39,.426,.461,.494,.526,.557,.586,.614,.64,.665,.689,.711,.731,.751,.769,.786,.802,.817,.831,.844,.856,.867,.877,.887,.896,.904,.912,.919,.925,.931,.937,.942,.947,.951,.955,.959,.962,.965,.968,.971,.973,.976,.978,.98,.981,.983,.984,.986,.987,.988,.989,.99,.991,.992,.992,.993,.994,.994,.995,.995,.996,.996,.9963,.9967,.9969,.9972,.9975,.9977,.9979,.9981,.9982,.9984,.9985,.9987,.9988,.9989,1)"
+    },
+    spinTiming: void 0,
+    opacityTiming: { duration: 450, easing: "ease-out" },
+    animated: true,
+    trend: (n2, t2) => Math.sign(t2 - n2),
+    respectMotionPreference: true,
+    plugins: void 0,
+    digits: void 0
+  };
+  var F = class {
+    constructor(t2, e, i, { className: s2, ...o } = {}) {
+      this.flow = t2, this._integer = new A(t2, e, {
+        justify: "right",
+        part: "integer"
+      }), this._fraction = new A(t2, i, {
+        justify: "left",
+        part: "fraction"
+      }), this._inner = f("span", {
+        className: "number__inner"
+      }, [this._integer.el, this._fraction.el]), this.el = f("span", {
+        ...o,
+        part: "number",
+        className: `number ${s2 ?? ""}`
+      }, [this._inner]);
+    }
+    willUpdate() {
+      this._prevWidth = this.el.offsetWidth, this._prevLeft = this.el.getBoundingClientRect().left, this._integer.willUpdate(), this._fraction.willUpdate();
+    }
+    update({ integer: t2, fraction: e }) {
+      this._integer.update(t2), this._fraction.update(e);
+    }
+    didUpdate() {
+      const t2 = this.el.getBoundingClientRect();
+      this._integer.didUpdate(), this._fraction.didUpdate();
+      const e = this._prevLeft - t2.left, i = this.el.offsetWidth, s2 = this._prevWidth - i;
+      this.el.style.setProperty("--width", String(i)), this.el.animate({
+        [c]: [`${e}px`, "0px"],
+        [g]: [s2, 0]
+      }, {
+        ...this.flow.transformTiming,
+        composite: "accumulate"
+      });
+    }
+  };
+  var R = class {
+    constructor(t2, e, { justify: i, className: s2, ...o }, a) {
+      this.flow = t2, this.children = /* @__PURE__ */ new Map(), this.onCharRemove = (d2) => () => {
+        this.children.delete(d2);
+      }, this.justify = i;
+      const r3 = e.map((d2) => this.addChar(d2).el);
+      this.el = f("span", {
+        ...o,
+        className: `section section--justify-${i} ${s2 ?? ""}`
+      }, a ? a(r3) : r3);
+    }
+    addChar(t2, { startDigitsAtZero: e = false, ...i } = {}) {
+      const s2 = t2.type === "integer" || t2.type === "fraction" ? new C(this, t2.type, e ? 0 : t2.value, t2.pos, {
+        ...i,
+        onRemove: this.onCharRemove(t2.key)
+      }) : new I(this, t2.type, t2.value, {
+        ...i,
+        onRemove: this.onCharRemove(t2.key)
+      });
+      return this.children.set(t2.key, s2), s2;
+    }
+    unpop(t2) {
+      t2.el.removeAttribute("inert"), t2.el.style.top = "", t2.el.style[this.justify] = "";
+    }
+    pop(t2) {
+      t2.forEach((e) => {
+        e.el.style.top = `${e.el.offsetTop}px`, e.el.style[this.justify] = `${D(e.el, this.justify)}px`;
+      }), t2.forEach((e) => {
+        e.el.setAttribute("inert", ""), e.present = false;
+      });
+    }
+    addNewAndUpdateExisting(t2) {
+      const e = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map(), s2 = this.justify === "left", o = s2 ? "prepend" : "append";
+      if (k2(t2, (a) => {
+        let r3;
+        this.children.has(a.key) ? (r3 = this.children.get(a.key), i.set(a, r3), this.unpop(r3), r3.present = true) : (r3 = this.addChar(a, { startDigitsAtZero: true, animateIn: true }), e.set(a, r3)), this.el[o](r3.el);
+      }, { reverse: s2 }), this.flow.computedAnimated) {
+        const a = this.el.getBoundingClientRect();
+        e.forEach((r3) => {
+          r3.willUpdate(a);
+        });
+      }
+      e.forEach((a, r3) => {
+        a.update(r3.value);
+      }), i.forEach((a, r3) => {
+        a.update(r3.value);
+      });
+    }
+    willUpdate() {
+      const t2 = this.el.getBoundingClientRect();
+      this._prevOffset = t2[this.justify], this.children.forEach((e) => e.willUpdate(t2));
+    }
+    didUpdate() {
+      const t2 = this.el.getBoundingClientRect();
+      this.children.forEach((s2) => s2.didUpdate(t2));
+      const e = t2[this.justify], i = this._prevOffset - e;
+      i && this.children.size && this.el.animate({
+        transform: [`translateX(${i}px)`, "none"]
+      }, {
+        ...this.flow.transformTiming,
+        composite: "accumulate"
+      });
+    }
+  };
+  var A = class extends R {
+    update(t2) {
+      const e = /* @__PURE__ */ new Map();
+      this.children.forEach((i, s2) => {
+        t2.find((o) => o.key === s2) || e.set(s2, i), this.unpop(i);
+      }), this.addNewAndUpdateExisting(t2), e.forEach((i) => {
+        i instanceof C && i.update(0);
+      }), this.pop(e);
+    }
+  };
+  var U = class extends R {
+    update(t2) {
+      const e = /* @__PURE__ */ new Map();
+      this.children.forEach((i, s2) => {
+        t2.find((o) => o.key === s2) || e.set(s2, i);
+      }), this.pop(e), this.addNewAndUpdateExisting(t2);
+    }
+  };
+  var y2 = class {
+    constructor(t2, e, { onRemove: i, animateIn: s2 = false } = {}) {
+      this.flow = t2, this.el = e, this._present = true, this._remove = () => {
+        var o;
+        this.el.remove(), (o = this._onRemove) == null || o.call(this);
+      }, this.el.classList.add("animate-presence"), this.flow.computedAnimated && s2 && this.el.animate({
+        [d]: [-0.9999, 0]
+      }, {
+        ...this.flow.opacityTiming,
+        composite: "accumulate"
+      }), this._onRemove = i;
+    }
+    get present() {
+      return this._present;
+    }
+    set present(t2) {
+      if (this._present !== t2) {
+        if (this._present = t2, t2 ? this.el.removeAttribute("inert") : this.el.setAttribute("inert", ""), !this.flow.computedAnimated) {
+          t2 || this._remove();
+          return;
+        }
+        this.el.style.setProperty("--_number-flow-d-opacity", t2 ? "0" : "-.999"), this.el.animate({
+          [d]: t2 ? [-0.9999, 0] : [0.999, 0]
+        }, {
+          ...this.flow.opacityTiming,
+          composite: "accumulate"
+        }), t2 ? this.flow.removeEventListener("animationsfinish", this._remove) : this.flow.addEventListener("animationsfinish", this._remove, {
+          once: true
+        });
+      }
+    }
+  };
+  var x2 = class extends y2 {
+    constructor(t2, e, i, s2) {
+      super(t2.flow, i, s2), this.section = t2, this.value = e, this.el = i;
+    }
+  };
+  var C = class extends x2 {
+    constructor(t2, e, i, s2, o) {
+      var c2, p2;
+      const a = (((p2 = (c2 = t2.flow.digits) == null ? void 0 : c2[s2]) == null ? void 0 : p2.max) ?? 9) + 1, r3 = Array.from({ length: a }).map((u2, m2) => {
+        const g2 = f("span", { className: "digit__num" }, [
+          document.createTextNode(String(m2))
+        ]);
+        return m2 !== i && g2.setAttribute("inert", ""), g2.style.setProperty("--n", String(m2)), g2;
+      }), d2 = f("span", {
+        part: `digit ${e}-digit`,
+        className: "digit"
+      }, r3);
+      d2.style.setProperty("--current", String(i)), d2.style.setProperty("--length", String(a)), super(t2, i, d2, o), this.pos = s2, this._onAnimationsFinish = () => {
+        this.el.classList.remove("is-spinning");
+      }, this._numbers = r3, this.length = a;
+    }
+    willUpdate(t2) {
+      const e = this.el.getBoundingClientRect();
+      this._prevValue = this.value;
+      const i = e[this.section.justify] - t2[this.section.justify], s2 = e.width / 2;
+      this._prevCenter = this.section.justify === "left" ? i + s2 : i - s2;
+    }
+    update(t2) {
+      this.el.style.setProperty("--current", String(t2)), this._numbers.forEach((e, i) => i === t2 ? e.removeAttribute("inert") : e.setAttribute("inert", "")), this.value = t2;
+    }
+    didUpdate(t2) {
+      const e = this.el.getBoundingClientRect(), i = e[this.section.justify] - t2[this.section.justify], s2 = e.width / 2, o = this.section.justify === "left" ? i + s2 : i - s2, a = this._prevCenter - o;
+      a && this.el.animate({
+        transform: [`translateX(${a}px)`, "none"]
+      }, {
+        ...this.flow.transformTiming,
+        composite: "accumulate"
+      });
+      const r3 = this.getDelta();
+      r3 && (this.el.classList.add("is-spinning"), this.el.animate({
+        [u]: [-r3, 0]
+      }, {
+        ...this.flow.spinTiming ?? this.flow.transformTiming,
+        composite: "accumulate"
+      }), this.flow.addEventListener("animationsfinish", this._onAnimationsFinish, { once: true }));
+    }
+    getDelta() {
+      var i;
+      if (this.flow.plugins)
+        for (const s2 of this.flow.plugins) {
+          const o = (i = s2.getDelta) == null ? void 0 : i.call(s2, this.value, this._prevValue, this);
+          if (o != null)
+            return o;
+        }
+      const t2 = this.value - this._prevValue, e = this.flow.computedTrend || Math.sign(t2);
+      return e < 0 && this.value > this._prevValue ? this.value - this.length - this._prevValue : e > 0 && this.value < this._prevValue ? this.length - this._prevValue + this.value : t2;
+    }
+  };
+  var I = class extends x2 {
+    constructor(t2, e, i, s2) {
+      const o = f("span", {
+        className: "symbol__value",
+        textContent: i
+      });
+      super(t2, i, f("span", {
+        part: `symbol ${e}`,
+        className: "symbol"
+      }, [o]), s2), this.type = e, this._children = /* @__PURE__ */ new Map(), this._onChildRemove = (a) => () => {
+        this._children.delete(a);
+      }, this._children.set(i, new y2(this.flow, o, {
+        onRemove: this._onChildRemove(i)
+      }));
+    }
+    willUpdate(t2) {
+      if (this.type === "decimal")
+        return;
+      const e = this.el.getBoundingClientRect();
+      this._prevOffset = e[this.section.justify] - t2[this.section.justify];
+    }
+    update(t2) {
+      if (this.value !== t2) {
+        const e = this._children.get(this.value);
+        e && (e.present = false);
+        const i = this._children.get(t2);
+        if (i)
+          i.present = true;
+        else {
+          const s2 = f("span", {
+            className: "symbol__value",
+            textContent: t2
+          });
+          this.el.appendChild(s2), this._children.set(t2, new y2(this.flow, s2, {
+            animateIn: true,
+            onRemove: this._onChildRemove(t2)
+          }));
+        }
+      }
+      this.value = t2;
+    }
+    didUpdate(t2) {
+      if (this.type === "decimal")
+        return;
+      const i = this.el.getBoundingClientRect()[this.section.justify] - t2[this.section.justify], s2 = this._prevOffset - i;
+      s2 && this.el.animate({
+        transform: [`translateX(${s2}px)`, "none"]
+      }, { ...this.flow.transformTiming, composite: "accumulate" });
+    }
+  };
+
+  // ../../node_modules/number-flow/dist/csp.mjs
+  var r2 = (s2) => [y, $2(s2), x];
+
+  // ../../node_modules/number-flow/dist/index.mjs
+  var v2 = r2();
+  var f2 = "number-flow-connect";
+  var h2 = "number-flow-update";
+  var b = class extends B {
+    constructor() {
+      super(...arguments), this.connected = false;
+    }
+    connectedCallback() {
+      this.connected = true, this.dispatchEvent(new Event(f2, { bubbles: true }));
+    }
+    disconnectedCallback() {
+      this.connected = false;
+    }
+    get value() {
+      return this._value;
+    }
+    update(t2) {
+      (!this._formatter || this._prevFormat !== this.format || this._prevLocales !== this.locales) && (this._formatter = new Intl.NumberFormat(this.locales, this.format), this._prevFormat = this.format, this._prevLocales = this.locales), t2 != null && (this._value = t2), this.dispatchEvent(new Event(h2, { bubbles: true })), this.data = z(this._value, this._formatter, this.numberPrefix, this.numberSuffix);
+    }
+  };
+  X("number-flow", b);
+
+  // renderer-modules/live-price.js
+  var states = /* @__PURE__ */ new WeakMap();
+  var plainClass = "live-price-exact";
+  var animatedClass = "live-price-motion";
+  var normalFormat = { minimumFractionDigits: 2, maximumFractionDigits: 4 };
+  var hongKongFormat = { minimumFractionDigits: 3, maximumFractionDigits: 4 };
+  function showExact(host, value) {
+    host.classList.remove("live-price-host");
+    const existing = states.get(host);
+    if (existing) {
+      try {
+        existing.flow.animated = false;
+      } catch {
+      }
+      states.delete(host);
+      host.replaceChildren(host.ownerDocument.createTextNode(value));
+    } else if (host.textContent !== value || host.childElementCount) {
+      host.textContent = value;
+    }
+  }
+  function setMarketQuotePrice(host, entry, code, { interval = 10, active = true, motion = true, suspended = false, replay = false, now = Date.now() } = {}) {
+    const quote = entry?.quote;
+    const value = quote?.price;
+    const exact = marketPrice(value, code);
+    const visible = active && !host.ownerDocument.hidden;
+    if (!E || S?.matches || !visible || !motion || suspended || replay || !Number.isFinite(value) || value <= 0 || quote?.code !== code || !quoteHealth(entry, interval, now).actionable) {
+      showExact(host, exact);
+      return;
+    }
+    const identity2 = JSON.stringify([code, quote.source, quote.sourceName, quote.fallbackFrom, entry.transport, quote.session, quote.market]);
+    const previous = states.get(host);
+    if (previous?.identity === identity2 && previous.exact === exact) return;
+    try {
+      if (!previous || previous.identity !== identity2) {
+        if (previous) showExact(host, exact);
+        const text = host.ownerDocument.createElement("span");
+        text.className = plainClass;
+        text.textContent = exact;
+        const flow = host.ownerDocument.createElement("number-flow");
+        if (typeof flow.update !== "function") {
+          showExact(host, exact);
+          return;
+        }
+        flow.className = animatedClass;
+        flow.setAttribute("aria-hidden", "true");
+        flow.locales = "en-US";
+        flow.format = code.startsWith("rt_hk") ? hongKongFormat : normalFormat;
+        flow.respectMotionPreference = true;
+        flow.transformTiming = { duration: 160, easing: "ease-out" };
+        flow.spinTiming = { duration: 160, easing: "ease-out" };
+        flow.opacityTiming = { duration: 80, easing: "ease-out" };
+        flow.animated = false;
+        flow.update(value);
+        host.classList.add("live-price-host");
+        host.replaceChildren(text, flow);
+        flow.animated = true;
+        states.set(host, { identity: identity2, exact, text, flow });
+        return;
+      }
+      previous.text.textContent = exact;
+      previous.flow.update(value);
+      previous.exact = exact;
+    } catch {
+      showExact(host, exact);
+    }
+  }
+  S?.addEventListener("change", (event) => {
+    if (!event.matches) return;
+    for (const host of document.querySelectorAll(".live-price-host")) showExact(host, host.textContent);
+  });
+
+  // renderer-modules/pro-market-workspace.js
+  var { marketForSymbol: marketForSymbol3, MARKET_LABEL } = import_market_symbols5.default;
+  var { marketClock: marketClock3 } = import_quote_time4.default;
+  var markets = [["all", "\u5168\u90E8"], ["cn", "A \u80A1"], ["hk", "\u6E2F\u80A1"], ["us", "\u7F8E\u80A1"]];
+  var formatters = /* @__PURE__ */ new Map();
+  var benchmarkCode = "s_sh000300";
+  var WorkspaceChart = class extends MarketChart {
+    draw() {
+      super.draw();
+      this.onDraw?.();
+    }
+  };
+  function timeLabel(at, code, precision = "second", date = false) {
+    if (!Number.isFinite(at)) return "\u672A\u63D0\u4F9B";
+    const timeZone = code.startsWith("gb_") ? "America/New_York" : "Asia/Shanghai";
+    const key = [timeZone, precision, date].join("/");
+    if (!formatters.has(key)) {
+      formatters.set(key, new Intl.DateTimeFormat("zh-CN", {
+        timeZone,
+        hourCycle: "h23",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: precision === "minute" ? void 0 : "2-digit",
+        fractionalSecondDigits: precision === "millisecond" ? 3 : void 0,
+        ...date ? { month: "2-digit", day: "2-digit" } : {}
+      }));
+    }
+    return formatters.get(key).format(at);
+  }
+  function sourceLabel(entry) {
+    const quote = entry?.quote;
+    if (!quote) return "";
+    if (quote.source === "custom") return (quote.sourceName || "\u81EA\u6709\u884C\u60C5\u6E90") + (entry.transport === "ndjson" ? " \xB7 \u63A8\u9001" : " \xB7 \u5FEB\u7167");
+    return (quote.source === "tencent" ? "\u817E\u8BAF\u516C\u5F00\u884C\u60C5" : "\u65B0\u6D6A\u516C\u5F00\u884C\u60C5") + (quote.fallbackFrom ? " \xB7 \u81EA\u6709\u6E90\u56DE\u9000" : "");
+  }
+  function feedState(entry, interval, suspended) {
+    if (suspended) return { label: "\u4F11\u7720\u5DF2\u6682\u505C", tone: "paused" };
+    const health = quoteHealth(entry, interval);
+    if (entry?.error) return { label: "\u66F4\u65B0\u5931\u8D25", tone: "warning", detail: health.message };
+    if (!entry?.quote) return { label: "\u7B49\u5F85\u62A5\u4EF7", tone: "idle" };
+    if (health.warning) return { label: health.message, tone: "warning" };
+    if (!health.actionable) return { label: health.message || "\u6682\u505C", tone: "paused" };
+    return { label: entry.quote.source === "custom" ? "\u5DF2\u6536\u5230\u62A5\u4EF7" : "\u516C\u5F00\u62A5\u4EF7", tone: "ready" };
+  }
+  function percent2(value) {
+    return Number.isFinite(value) ? signed(value) + "%" : "\u2014";
+  }
+  function setDirection(node, value) {
+    node.classList.toggle("pmw-up", value > 0);
+    node.classList.toggle("pmw-down", value < 0);
+  }
+  function replayWindow(samples, code) {
+    const cap = samples.slice(-60);
+    const newest = cap.at(-1);
+    if (!newest) return [];
+    const sessionKey = (sample) => {
+      const clock = marketClock3(code, sample.at);
+      return [clock.dateKey, sample.session || clock.phase, clock.market !== "us" && clock.minuteOfDay >= 780].join("/");
+    };
+    const key = sessionKey(newest);
+    const start = cap.findLastIndex((sample) => sessionKey(sample) !== key);
+    return cap.slice(start + 1);
+  }
+  function renderSampleChart(canvas, samples, cursor, code) {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height || !samples.length) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const theme = getComputedStyle(canvas);
+    const color = (name) => theme.getPropertyValue(name).trim();
+    const prices = samples.map((sample2) => sample2.price);
+    const low = Math.min(...prices), high = Math.max(...prices);
+    const margin = Math.max((high - low) * 0.12, high * 1e-4, 1e-4);
+    const floor = low - margin, ceiling = high + margin;
+    const left = 5, right = Math.max(20, width - 76), top = 14, bottom = height - 29;
+    const first = samples[0].at, span = samples.at(-1).at - first;
+    const x3 = (sample2) => span ? left + (sample2.at - first) / span * (right - left) : (left + right) / 2;
+    const y3 = (price) => bottom - (price - floor) / (ceiling - floor) * (bottom - top);
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textBaseline = "middle";
+    for (let tick = 0; tick <= 4; tick++) {
+      const price = ceiling - (ceiling - floor) * tick / 4;
+      ctx.beginPath();
+      ctx.strokeStyle = color("--pmw-line");
+      ctx.moveTo(left, y3(price));
+      ctx.lineTo(right, y3(price));
+      ctx.stroke();
+      ctx.fillStyle = color("--pmw-muted");
+      ctx.fillText(marketPrice(price, code), right + 8, y3(price));
+    }
+    const path = (end, stroke) => {
+      ctx.beginPath();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.7;
+      ctx.moveTo(x3(samples[0]), y3(samples[0].price));
+      for (const sample2 of samples.slice(1, end)) ctx.lineTo(x3(sample2), y3(sample2.price));
+      ctx.stroke();
+    };
+    path(samples.length, color("--pmw-line"));
+    path(cursor + 1, color("--pmw-accent"));
+    const sample = samples[cursor];
+    ctx.beginPath();
+    ctx.strokeStyle = color("--pmw-muted");
+    ctx.setLineDash([3, 4]);
+    ctx.moveTo(x3(sample), top);
+    ctx.lineTo(x3(sample), bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.fillStyle = color("--pmw-accent");
+    ctx.arc(x3(sample), y3(sample.price), 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color("--pmw-muted");
+    ctx.fillText(timeLabel(first, code, samples[0].timePrecision), left, height - 11);
+    ctx.textAlign = "right";
+    ctx.fillText(timeLabel(samples.at(-1).at, code, samples.at(-1).timePrecision), right, height - 11);
+  }
+  function createProMarketWorkspace({ host, api: api2, onSelectSymbol }) {
+    host.classList.add("pro-market-workspace");
+    host.innerHTML = `
+    <div class="pmw-grid">
+      <aside class="pmw-watch" aria-label="\u81EA\u9009\u5217\u8868">
+        <div class="pmw-panel-heading"><h2>\u81EA\u9009</h2><span data-field="count"></span></div>
+        <div class="pmw-filters" data-field="filters" role="group" aria-label="\u6309\u5E02\u573A\u7B5B\u9009\u81EA\u9009"></div>
+        <div class="pmw-watch-labels" aria-hidden="true"><span>\u6807\u7684</span><span>\u73B0\u4EF7 / \u6DA8\u8DCC\u5E45</span></div>
+        <div class="pmw-watch-list" data-field="watchlist"></div>
+        <p class="pmw-empty" data-field="emptyWatch" hidden>\u8FD9\u4E2A\u5E02\u573A\u6682\u65E0\u81EA\u9009\u3002\u5207\u6362\u5230\u300C\u5168\u90E8\u300D\u6216\u641C\u7D22\u80A1\u7968\u6DFB\u52A0\u81EA\u9009\u3002</p>
+      </aside>
+      <section class="pmw-center" aria-label="\u884C\u60C5\u5DE5\u4F5C\u533A">
+        <div class="pmw-quote">
+          <div class="pmw-instrument-line">
+            <div><span class="pmw-symbol" data-field="symbol"></span><h2 data-field="name"></h2></div>
+            <span class="pmw-presence" role="status" data-field="presence"></span>
+          </div>
+          <div class="pmw-price-line"><strong data-field="price">\u2014</strong><span data-field="change"></span><small data-field="currency"></small></div>
+          <div class="pmw-feed"><span data-field="source"></span><span data-field="time"></span><span data-field="session"></span></div>
+        </div>
+        <div data-field="chart"></div>
+        <section class="pmw-comparison" data-field="comparison" aria-label="\u6CAA\u6DF1300\u57FA\u51C6\u5BF9\u6BD4" hidden>
+          <div class="pmw-comparison-top">
+            <button type="button" data-action="compare" aria-pressed="false">\u5BF9\u7167\u6CAA\u6DF1300</button>
+            <span data-field="compareStatus" role="status"></span>
+          </div>
+          <div class="pmw-relative" data-field="relative" hidden>
+            <div><span>\u6807\u7684\u8F83\u6628\u6536</span><strong data-field="relativeStock"></strong></div>
+            <div><span>\u6CAA\u6DF1300\u8F83\u6628\u6536</span><strong data-field="relativeIndex"></strong></div>
+            <div><span>\u76F8\u5BF9\u5DEE</span><strong data-field="relativeGap"></strong></div>
+          </div>
+        </section>
+        <section class="pmw-replay" data-field="replay" aria-label="\u62A5\u4EF7\u56DE\u770B" hidden>
+          <div class="pmw-panel-heading"><h2>\u62A5\u4EF7\u56DE\u770B</h2><button type="button" data-action="exit">\u8FD4\u56DE\u5F53\u524D\u884C\u60C5</button></div>
+          <div class="pmw-replay-reading"><strong data-field="samplePrice"></strong><span data-field="sampleTime"></span></div>
+          <canvas data-field="sampleChart" role="img" aria-label="\u672C\u6B21\u8FD0\u884C\u91C7\u96C6\u7684\u62A5\u4EF7\u6837\u672C"></canvas>
+          <div class="pmw-replay-controls">
+            <button type="button" data-action="previous" aria-label="\u4E0A\u4E00\u6761\u6837\u672C">\u2039</button>
+            <input type="range" min="0" value="0" step="1" data-field="cursor" aria-label="\u9009\u62E9\u56DE\u770B\u7684\u62A5\u4EF7\u6837\u672C">
+            <button type="button" data-action="next" aria-label="\u4E0B\u4E00\u6761\u6837\u672C">\u203A</button>
+            <span data-field="sampleCount"></span>
+          </div>
+          <p class="pmw-note">\u672C\u6B21\u8FD0\u884C\u7684\u62A5\u4EF7\u6837\u672C\uFF0C\u7070\u7EBF\u8868\u793A\u6240\u9009\u6837\u672C\u4E4B\u540E\u7684\u8BB0\u5F55\u3002</p>
+        </section>
+      </section>
+      <aside class="pmw-context" aria-label="\u6807\u7684\u76D8\u53E3\u4E0E\u4E8B\u4EF6">
+        <div class="pmw-context-tabs" role="group" aria-label="\u6807\u7684\u8BE6\u60C5">
+          <button type="button" data-action="panel" data-key="depth" aria-pressed="true">\u76D8\u53E3</button>
+          <button type="button" data-action="panel" data-key="events" aria-pressed="false">\u4E8B\u4EF6</button>
+        </div>
+        <section class="pmw-depth" data-field="depth" aria-label="\u76D8\u53E3\u4E0E\u6210\u4EA4">
+          <dl class="market-metrics"></dl><div class="market-book"></div><p class="market-detail-status" role="status"></p>
+        </section>
+        <p class="pmw-empty" data-field="depthReplay" hidden>\u5F53\u524D\u53EA\u56DE\u770B\u62A5\u4EF7\u6837\u672C\u3002\u76D8\u53E3\u968F\u5F53\u524D\u884C\u60C5\u663E\u793A\u3002</p>
+        <section class="pmw-events" data-field="events" aria-label="\u672C\u6B21\u8FD0\u884C\u7684\u884C\u60C5\u4E8B\u4EF6" hidden>
+          <div class="pmw-event-tools"><button type="button" data-action="replay">\u56DE\u770B\u62A5\u4EF7</button><span data-field="storedSamples"></span></div>
+          <p class="pmw-empty" data-field="noEvents">\u672C\u6B21\u8FD0\u884C\u6682\u65E0\u884C\u60C5\u72B6\u6001\u53D8\u5316\u3002</p>
+          <ol class="pmw-event-list" data-field="eventList"></ol>
+        </section>
+      </aside>
+    </div>`;
+    const nodes = Object.fromEntries(Array.from(host.querySelectorAll("[data-field]"), (node) => [node.dataset.field, node]));
+    const button2 = (action) => host.querySelector(`button[data-action="${action}"]`);
+    const chart = new WorkspaceChart(nodes.chart, { history: api2.chartHistory, minutes: api2.chartMinutes, customSeries: api2.customSeries });
+    nodes.chart.querySelector("h2").id = "pro-market-chart-title";
+    const details = new MarketDetails(nodes.depth, api2.marketDetails);
+    const rows = /* @__PURE__ */ new Map(), feeds = /* @__PURE__ */ new Map(), eventRecords = /* @__PURE__ */ new Map();
+    const state = { active: false, market: "all", panel: "depth", data: null, code: "", replay: null, eventSerial: 0 };
+    let eventListRendered = null;
+    let sampleCache = { code: "", samples: [], available: [] };
+    const benchmark = { enabled: false, result: null, pending: false, error: false, attempted: 0 };
+    const actions = new AbortController();
+    chart.onDraw = paintBenchmark;
+    for (const [key, label] of markets) {
+      const filter = element("button", label);
+      filter.type = "button";
+      filter.dataset.action = "filter";
+      filter.dataset.key = key;
+      filter.setAttribute("aria-pressed", String(key === state.market));
+      nodes.filters.append(filter);
+    }
+    function readSamples() {
+      const raw = state.data.histories?.[state.code] || [];
+      const { code, samples } = sampleCache;
+      if (code !== state.code || raw.length !== samples.length || raw.some((sample, index) => {
+        const previous = samples[index];
+        return sample.at !== previous.at || sample.price !== previous.price || sample.session !== previous.session || sample.receivedTime !== previous.receivedTime || sample.timePrecision !== previous.timePrecision;
+      })) {
+        sampleCache = { code: state.code, samples: raw, available: replayWindow(raw, state.code) };
+      }
+      return sampleCache.available;
+    }
+    function trackFeed(code, entry) {
+      const feed = feedState(entry, state.data.state.settings.interval, state.data.suspended);
+      const source = sourceLabel(entry);
+      const previous = feeds.get(code);
+      feeds.set(code, { ...feed, source });
+      if (!previous) return;
+      let label = "", description = "";
+      if (source && previous.source && source !== previous.source) {
+        label = "\u884C\u60C5\u6765\u6E90\u5207\u6362";
+        description = previous.source + " \u2192 " + source;
+      } else if (previous.tone !== feed.tone) {
+        if (feed.tone === "warning" || feed.tone === "idle") {
+          label = feed.tone === "warning" ? "\u884C\u60C5\u66F4\u65B0\u5F02\u5E38" : "\u7B49\u5F85\u65B0\u7684\u62A5\u4EF7";
+          description = feed.detail || feed.label;
+        } else if ((previous.tone === "warning" || previous.tone === "idle") && feed.tone === "ready") {
+          label = "\u6536\u5230\u65B0\u7684\u62A5\u4EF7";
+          description = source;
+        } else if (state.data.suspended) {
+          label = "\u66F4\u65B0\u6682\u505C";
+          description = "\u7CFB\u7EDF\u4F11\u7720\u3002";
+        }
+      }
+      if (!label) return;
+      const sample = state.data.histories?.[code]?.at(-1);
+      addEvent(code, { at: Date.now(), label, description, sampleAt: sample?.at, samplePrice: sample?.price });
+    }
+    function addEvent(code, event) {
+      const record = { id: ++state.eventSerial, ...event };
+      eventRecords.set(code, [record, ...eventRecords.get(code) || []].slice(0, 16));
+    }
+    function recordAlert(code, hit, label, entry) {
+      addEvent(code, {
+        at: hit.triggeredAt,
+        label: "\u63D0\u9192\u89E6\u53D1",
+        description: label,
+        sensitive: hit.type === "pnl_amount",
+        sampleAt: entry?.quote?.quotedAt ?? entry?.received,
+        samplePrice: entry?.quote?.price
+      });
+      if (state.active && state.panel === "events" && state.code === code) paintEvents(readSamples());
+    }
+    function paintWatchlist(stocks, quotes) {
+      const own = new Set(stocks.map((stock) => stock.code));
+      for (const [code, row] of rows) {
+        if (own.has(code)) continue;
+        row.root.remove();
+        rows.delete(code);
+        feeds.delete(code);
+        eventRecords.delete(code);
+      }
+      let count = 0;
+      for (const stock of stocks) {
+        const code = stock.code, market = marketForSymbol3(code);
+        let row = rows.get(code);
+        if (!row) {
+          const root = element("button", "", "pmw-watch-row");
+          root.type = "button";
+          root.dataset.action = "select";
+          root.dataset.key = code;
+          row = { root, name: element("strong"), label: element("small"), price: element("span"), change: element("span") };
+          root.append(row.name, row.price, row.label, row.change);
+          nodes.watchlist.append(root);
+          rows.set(code, row);
+        }
+        const { quote, error } = quotes[code] || {};
+        row.root.hidden = state.market !== "all" && state.market !== market;
+        if (!row.root.hidden) count++;
+        const pressed = String(state.code === code);
+        if (row.root.getAttribute("aria-pressed") !== pressed) row.root.setAttribute("aria-pressed", pressed);
+        const warning = feeds.get(code);
+        const issue = error ? "\u66F4\u65B0\u5931\u8D25" : !quote ? "\u7B49\u5F85\u62A5\u4EF7" : warning?.tone === "warning" ? warning.label : "";
+        row.label.classList.toggle("pmw-warning", Boolean(issue));
+        setText(row.name, stock.name);
+        setText(row.label, issue || [displaySymbol(code), quote?.session === "pre" ? "\u76D8\u524D" : quote?.session === "post" ? "\u76D8\u540E" : MARKET_LABEL[market]].join(" \xB7 "));
+        const title = [stock.name, displaySymbol(code), issue, "\u2191 \u2193 \u79FB\u52A8\uFF0C\u56DE\u8F66\u5207\u6362"].filter(Boolean).join(" \xB7 ");
+        if (row.root.title !== title) row.root.title = title;
+        setText(row.price, marketPrice(quote?.price, code));
+        setText(row.change, percent2(quote?.changePct));
+        setDirection(row.change, quote?.changePct);
+      }
+      setText(nodes.count, state.market === "all" ? String(stocks.length) : `${count} / ${stocks.length}`);
+      nodes.emptyWatch.hidden = count > 0;
+    }
+    function paintQuote(stock, entry) {
+      const code = stock.code;
+      const feed = feeds.get(code);
+      const quote = entry?.quote;
+      const presentation = quotePresentation(entry, state.data.state.settings.interval);
+      setText(nodes.symbol, `${displaySymbol(code)}  \xB7  ${MARKET_LABEL[marketForSymbol3(code)]}`);
+      setText(nodes.name, stock.name);
+      setMarketQuotePrice(nodes.price, entry, code, { interval: state.data.state.settings.interval, active: state.active, motion: state.data.state.settings.motion, suspended: state.data.suspended, replay: Boolean(state.replay) });
+      setText(nodes.change, quote && Number.isFinite(quote.changePct) ? [Number.isFinite(quote.change) ? signed(quote.change) : "", percent2(quote.changePct)].filter(Boolean).join("  ") : "");
+      setDirection(nodes.change, quote?.changePct);
+      setText(nodes.currency, currency(code));
+      setText(nodes.presence, state.replay ? "\u5F53\u524D\u62A5\u4EF7 \xB7 " + feed.label : entry?.error && quote ? "\u66F4\u65B0\u5931\u8D25 \xB7 \u4E0A\u6B21\u62A5\u4EF7" : feed.label);
+      nodes.presence.dataset.tone = state.replay ? "idle" : feed.tone;
+      setText(nodes.source, sourceLabel(entry));
+      setText(nodes.session, presentation.session);
+      const zone = code.startsWith("gb_") ? " \u7F8E\u4E1C" : " UTC+8";
+      const sourceTime = Number.isFinite(quote?.quotedAt) ? "\u6E90\u65F6\u95F4 " + timeLabel(quote.quotedAt, code, quote.timePrecision, true) + zone : "";
+      const receipt = Number.isFinite(entry?.received) ? "\u63A5\u6536 " + timeLabel(entry.received, code, "second", true) + zone : "";
+      setText(nodes.time, sourceTime || receipt);
+      nodes.time.title = [sourceTime, receipt, presentation.basis].filter(Boolean).join("\n");
+    }
+    function setPanel() {
+      const showDepth = state.panel === "depth";
+      nodes.depth.hidden = !showDepth || Boolean(state.replay);
+      nodes.depthReplay.hidden = !showDepth || !state.replay;
+      nodes.events.hidden = showDepth;
+      for (const item of host.querySelectorAll('[data-action="panel"], [data-action="filter"]')) {
+        const active = item.dataset.action === "panel" ? state.panel : state.market;
+        item.setAttribute("aria-pressed", String(item.dataset.key === active));
+      }
+    }
+    function paintEvents(samples) {
+      const records = eventRecords.get(state.code) || [];
+      const privateMode = state.data.state.settings.private;
+      button2("replay").disabled = samples.length < 2;
+      setText(nodes.storedSamples, `${samples.length} \u6761\u6837\u672C`);
+      nodes.noEvents.hidden = records.length > 0;
+      const locatable = new Set(records.filter((record) => samples.length > 1 && samples.some((sample) => sample.at === record.sampleAt && sample.price === record.samplePrice)).map((record) => record.id));
+      const key = [state.code, records[0]?.id, privateMode, ...locatable].join("/");
+      if (eventListRendered === key) return;
+      eventListRendered = key;
+      const wasFocused = nodes.eventList.contains(document.activeElement);
+      const selectedEvent = document.activeElement?.dataset?.key;
+      nodes.eventList.replaceChildren();
+      for (const record of records) {
+        const item = element("li", "", "pmw-event");
+        const time2 = element("time", timeLabel(record.at, state.code, "second", true));
+        time2.dateTime = new Date(record.at).toISOString();
+        const description = record.sensitive && privateMode ? "\u6301\u4ED3\u76C8\u4E8F\u63D0\u9192\uFF08\u91D1\u989D\u5DF2\u9690\u85CF\uFF09" : record.description;
+        item.append(time2, element("strong", record.label), element("p", description));
+        if (locatable.has(record.id)) {
+          const locate = element("button", "\u5B9A\u4F4D\u5BF9\u5E94\u62A5\u4EF7");
+          locate.type = "button";
+          locate.dataset.action = "event";
+          locate.dataset.key = String(record.id);
+          item.append(locate);
+        }
+        nodes.eventList.append(item);
+      }
+      if (wasFocused) (nodes.eventList.querySelector(`[data-key="${selectedEvent}"]`) || button2("replay")).focus({ preventScroll: true });
+    }
+    function paintReplay() {
+      if (!state.replay) return;
+      const { samples, cursor } = state.replay;
+      const sample = samples[cursor];
+      const code = state.code;
+      const readTime = timeLabel(sample.at, code, sample.timePrecision, true) + (code.startsWith("gb_") ? " \u7F8E\u4E1C" : " UTC+8");
+      const price = marketPrice(sample.price, code) + " " + currency(code);
+      setText(nodes.samplePrice, price);
+      setText(nodes.sampleTime, (sample.receivedTime ? "\u672C\u673A\u63A5\u6536 " : "\u6E90\u65F6\u95F4 ") + readTime);
+      setText(nodes.sampleCount, `${cursor + 1} / ${samples.length}`);
+      nodes.cursor.max = String(samples.length - 1);
+      nodes.cursor.value = String(cursor);
+      nodes.cursor.setAttribute("aria-valuetext", `${cursor + 1} / ${samples.length}\uFF0C${readTime}\uFF0C${price}`);
+      nodes.sampleChart.setAttribute("aria-label", `\u672C\u6B21\u8FD0\u884C\u91C7\u96C6\u7684 ${samples.length} \u6761\u62A5\u4EF7\u6837\u672C\uFF0C\u6240\u9009 ${readTime} ${price}`);
+      button2("previous").disabled = cursor === 0;
+      button2("next").disabled = cursor === samples.length - 1;
+      renderSampleChart(nodes.sampleChart, samples, cursor, code);
+    }
+    function requestBenchmark() {
+      if (benchmark.pending || Date.now() - benchmark.attempted < 6e4) return;
+      benchmark.attempted = Date.now();
+      benchmark.pending = true;
+      benchmark.error = false;
+      Promise.resolve().then(() => api2.chartMinutes(benchmarkCode)).then((result) => {
+        benchmark.result = { ...result, byMinute: new Map(result.points.map((point) => [point.minute, point.price])) };
+      }).catch(() => {
+        benchmark.error = true;
+      }).finally(() => {
+        benchmark.pending = false;
+        paintBenchmark();
+      });
+    }
+    function paintBenchmark() {
+      if (!state.active) return;
+      nodes.comparison.hidden = Boolean(state.replay) || marketForSymbol3(state.code) !== "cn" || state.code === benchmarkCode;
+      if (nodes.comparison.hidden) return;
+      const enabled = benchmark.enabled && chart.period === "minute";
+      button2("compare").setAttribute("aria-pressed", String(enabled));
+      nodes.relative.hidden = true;
+      if (!enabled) {
+        setText(nodes.compareStatus, "");
+        return;
+      }
+      if (state.data.suspended) {
+        setText(nodes.compareStatus, "\u4F11\u7720\u5DF2\u6682\u505C");
+        return;
+      }
+      const stock = chart.result;
+      const point = stock?.points?.[chart.hover ?? stock.points.length - 1];
+      if (!(stock?.previousClose > 0) || !point) {
+        setText(nodes.compareStatus, chart.loading ? "\u7B49\u5F85\u6807\u7684\u5206\u65F6\u2026" : "\u6807\u7684\u5206\u65F6\u6216\u6628\u6536\u6682\u4E0D\u53EF\u7528");
+        return;
+      }
+      requestBenchmark();
+      const index = benchmark.result;
+      const indexPrice = index?.byMinute.get(point.minute);
+      if (!index || index.date !== stock.date || !(index.previousClose > 0) || !(indexPrice > 0)) {
+        setText(nodes.compareStatus, benchmark.pending ? "\u6B63\u5728\u83B7\u53D6\u6307\u6570\u5206\u65F6\u2026" : benchmark.error ? "\u6307\u6570\u5206\u65F6\u8FDE\u63A5\u5931\u8D25" : "\u8BE5\u4EA4\u6613\u65E5\u6216\u5206\u949F\u6682\u65E0\u53EF\u5BF9\u7167\u7684\u6307\u6570\u62A5\u4EF7");
+        return;
+      }
+      const stockChange = (point.price / stock.previousClose - 1) * 100;
+      const indexChange = (indexPrice / index.previousClose - 1) * 100;
+      const gap = stockChange - indexChange;
+      setText(nodes.compareStatus, [stock.date + " " + minuteText(point.minute), index.source || "\u817E\u8BAF\u516C\u5F00\u884C\u60C5", benchmark.error ? "\u6307\u6570\u4FDD\u7559\u4E0A\u6B21\u91C7\u6837" : "\u53EF\u80FD\u5EF6\u8FDF"].join(" \xB7 "));
+      setText(nodes.relativeStock, percent2(stockChange));
+      setText(nodes.relativeIndex, percent2(indexChange));
+      setText(nodes.relativeGap, signed(gap) + " \u4E2A\u767E\u5206\u70B9");
+      setDirection(nodes.relativeStock, stockChange);
+      setDirection(nodes.relativeIndex, indexChange);
+      setDirection(nodes.relativeGap, gap);
+      nodes.relative.hidden = false;
+    }
+    function update(data2, active = true) {
+      state.active = active;
+      if (!data2?.state) return;
+      state.data = data2;
+      const { stocks, selected, settings: settings2 } = data2.state;
+      const quotes = data2.quotes || {};
+      const source = data2.quoteSource || {};
+      const stock = stocks.find((item) => item.code === selected);
+      if (!stock) return;
+      if (state.code !== selected) {
+        state.code = selected;
+        state.replay = null;
+      }
+      const entry = quotes[selected];
+      const custom = settings2.quoteSourceMode === "custom" && (!source.markets || source.markets.includes(marketForSymbol3(selected)));
+      const wantChart = active && !data2.suspended && !state.replay;
+      const wantDepth = wantChart && state.panel === "depth";
+      if (active) {
+        nodes.chart.hidden = Boolean(state.replay);
+        nodes.replay.hidden = !state.replay;
+        setPanel();
+      }
+      chart.update(selected, wantChart, custom && source.seriesConfigured ? source.seriesRevision ?? 0 : null);
+      for (const item of stocks) trackFeed(item.code, quotes[item.code]);
+      const ownBook = entry?.quote?.source === "custom" && entry.quote.details?.book;
+      const depthEntry = ownBook && !Number.isFinite(ownBook.snapshotAt) ? { ...entry, quote: { ...entry.quote, details: { ...entry.quote.details, book: { ...ownBook, quotedAt: null } } } } : entry;
+      details.update(selected, wantDepth, { entry: depthEntry, custom, source: source.name, interval: settings2.interval });
+      if (!active) {
+        setMarketQuotePrice(nodes.price, entry, selected, { active: false });
+        return;
+      }
+      paintWatchlist(stocks, quotes);
+      paintQuote(stock, entry);
+      if (state.panel === "events") paintEvents(readSamples());
+      if (state.replay) paintReplay();
+      paintBenchmark();
+    }
+    function setCursor(value) {
+      if (!state.replay) return;
+      state.replay.cursor = Math.max(0, Math.min(value, state.replay.samples.length - 1));
+      paintReplay();
+    }
+    nodes.watchlist.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      const visible = Array.from(nodes.watchlist.querySelectorAll("button:not([hidden])"));
+      const i = visible.indexOf(event.target);
+      if (i < 0) return;
+      event.preventDefault();
+      const last = visible.length - 1;
+      const next = { ArrowDown: Math.min(last, i + 1), ArrowUp: Math.max(0, i - 1), Home: 0, End: last };
+      visible[next[event.key]].focus();
+    });
+    host.addEventListener("click", (event) => {
+      const control = event.target.closest("[data-action]");
+      if (!control || !state.active || !state.data) return;
+      const { action, key } = control.dataset;
+      if (action === "select") {
+        onSelectSymbol(key);
+        return;
+      }
+      if (action === "filter") state.market = key;
+      else if (action === "panel") state.panel = key;
+      else if (action === "compare") {
+        benchmark.enabled = chart.period !== "minute" || !benchmark.enabled;
+        if (chart.period !== "minute") nodes.chart.querySelector('[data-period="minute"]').click();
+      } else if (action === "exit") {
+        const trigger = state.replay?.trigger;
+        state.replay = null;
+        update(state.data, state.active);
+        const restore = trigger?.isConnected ? trigger : trigger?.dataset.key && nodes.eventList.querySelector(`[data-key="${trigger.dataset.key}"]`);
+        (restore?.isConnected && !restore.disabled ? restore : button2("replay")).focus({ preventScroll: true });
+        return;
+      } else if (action === "previous" || action === "next") {
+        if (!state.replay) return;
+        setCursor(state.replay.cursor + (action === "next" ? 1 : -1));
+        if (control.disabled) nodes.cursor.focus({ preventScroll: true });
+        return;
+      } else if (action === "event" || action === "replay") {
+        const samples = readSamples();
+        if (samples.length < 2) return;
+        const record = action === "event" ? eventRecords.get(state.code)?.find((item) => String(item.id) === key) : null;
+        const cursor = record ? samples.findIndex((sample) => sample.at === record.sampleAt && sample.price === record.samplePrice) : samples.length - 1;
+        if (cursor < 0) return;
+        state.replay = { samples: [...samples], cursor, trigger: control };
+        update(state.data, state.active);
+        nodes.cursor.focus();
+        return;
+      } else return;
+      update(state.data, state.active);
+    }, { signal: actions.signal });
+    nodes.cursor.addEventListener("input", () => setCursor(nodes.cursor.valueAsNumber), { signal: actions.signal });
+    const redraw = () => {
+      if (state.active && state.replay) paintReplay();
+    };
+    const resize = new ResizeObserver(redraw);
+    resize.observe(nodes.sampleChart);
+    const theme = new MutationObserver(redraw);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] });
+    function destroy() {
+      state.active = false;
+      chart.closeFocus();
+      actions.abort();
+      resize.disconnect();
+      theme.disconnect();
+      chart.resize?.disconnect();
+      chart.theme.disconnect();
+      chart.active = false;
+      ++chart.epoch;
+      details.resource.active = false;
+      host.replaceChildren();
+      host.classList.remove("pro-market-workspace");
+    }
+    return { update, recordAlert, destroy };
+  }
+
   // renderer-modules/system-appearance.js
   var applied = /* @__PURE__ */ new WeakMap();
   var accentPattern = /^#[0-9a-f]{6}$/i;
   var parse = (value) => [1, 3, 5].map((start) => Number.parseInt(value.slice(start, start + 2), 16));
   var hex = (color) => "#" + color.map((value) => value.toString(16).padStart(2, "0")).join("");
-  var mix = (a, b, amount2) => a.map((value, index) => Math.round(value + (b[index] - value) * amount2));
+  var mix = (a, b2, amount2) => a.map((value, index) => Math.round(value + (b2[index] - value) * amount2));
   var linear = (value) => value <= 10 ? value / (255 * 12.92) : ((value / 255 + 0.055) / 1.055) ** 2.4;
   var luminance = ([red, green, blue]) => 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
-  function contrast(a, b) {
-    const first = luminance(a), second = luminance(b);
+  function contrast(a, b2) {
+    const first = luminance(a), second = luminance(b2);
     return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
   }
   function readableSystemAccent(value, dark) {
@@ -8665,7 +11387,7 @@
   var voice = new TapVoice("assets/audio/niulai-tap.wav");
   var mamaVoice = new MamaVoice();
   var sounds = { rise: new Audio("assets/audio/niulai.mp3"), fall: new Audio("assets/audio/mama.mp3") };
-  var titles = { home: "\u76EF\u76D8", watchlist: "\u81EA\u9009", portfolio: "\u6301\u4ED3", orderbook: "\u63D2\u4EF6", muyu: "\u6728\u9C7C", settings: "\u8BBE\u7F6E" };
+  var titles = { home: "\u76EF\u76D8", watchlist: "\u81EA\u9009", portfolio: "\u6301\u4ED3", orderbook: "\u63D2\u4EF6\u5DE5\u574A", muyu: "\u6728\u9C7C", settings: "\u8BBE\u7F6E" };
   var selectedStock = () => data.state.stocks.find((stock) => stock.code === data.state.selected);
   var settings = () => data.state.settings;
   var quiet = () => isQuietOfficeActive(settings().quietOffice);
@@ -8680,32 +11402,84 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => status.hidden = true, 3500);
   }
-  var changeOrderbookVisibility = mountOrderbookPanel($("orderbook-pane"), {
-    api,
-    toast,
-    selected: () => data?.state?.selected
-  });
-  var activePlugin = "orderbook";
-  var pluginButtons = document.querySelectorAll("[data-plugin]");
+  var activePlugin = null;
+  var workshopCatalog = $("plugin-workshop-catalog");
+  var workshopTool = $("plugin-workshop-tool");
+  var workshopTitle = $("plugin-workshop-tool-title");
+  var headerActions = document.querySelector(".header-actions");
+  var appFooter = document.querySelector(".app-footer");
   var desktopPlugins = mountDesktopPlugins($("desktop-plugins"), {
     select: (code) => selectStock(code, true)
   });
-  for (const button of pluginButtons) {
-    button.onclick = () => {
-      if (activePlugin === button.dataset.plugin) return;
-      activePlugin = button.dataset.plugin;
-      tabRevision++;
-      syncPluginVisibility();
-      render();
-    };
+  var proWorkspace;
+  var workshop = mountPluginWorkshop($("view-orderbook"), {
+    api,
+    toast,
+    open: changePlugin,
+    close: () => changePlugin(null),
+    confirmUninstall(plugin, run) {
+      setText($("confirm-title"), "\u5378\u8F7D" + plugin.name);
+      setText($("confirm-message"), "\u5378\u8F7D\u4F1A\u6E05\u9664\u672C\u8F6E\u6A21\u62DF\u8BB0\u5F55\u3002");
+      $("confirm-accept").onclick = async () => {
+        const accept = $("confirm-accept");
+        accept.disabled = true;
+        try {
+          if (await run()) $("confirm-dialog").close();
+        } finally {
+          accept.disabled = false;
+        }
+      };
+      openDialog("confirm-dialog");
+    }
+  });
+  var changeOrderbookVisibility = mountOrderbookPanel($("orderbook-pane"), {
+    api,
+    toast,
+    selected: () => data?.state?.selected,
+    statusChanged: workshop.orderbookChanged
+  });
+  function setHidden(node, hidden) {
+    if (node.hidden !== hidden) node.hidden = hidden;
+  }
+  function changePlugin(plugin) {
+    if (activePlugin === plugin) return;
+    activePlugin = plugin;
+    tabRevision++;
+    render();
+    window.scrollTo(0, 0);
+    if (plugin) workshopTitle.focus({ preventScroll: true });
   }
   function syncPluginVisibility() {
-    const shown = tab === "orderbook" && !document.hidden;
-    const orderbook = activePlugin === "orderbook";
-    $("orderbook-pane").hidden = !orderbook;
-    for (const button of pluginButtons) button.setAttribute("aria-pressed", String(button.dataset.plugin === activePlugin));
+    const onWorkshop = tab === "orderbook";
+    const shown = onWorkshop && !document.hidden;
+    const enabled = data.state.settings.workshopPlugins;
+    if (activePlugin && !activePlugin.external && !enabled[activePlugin.id]) activePlugin = null;
+    const id = activePlugin?.id;
+    const orderbook = id === "orderbook";
+    const pro = id === "pro-market";
+    setHidden(workshopCatalog, Boolean(id));
+    setHidden(workshopTool, !id);
+    setHidden(headerActions, onWorkshop && !id);
+    setHidden(appFooter, onWorkshop && !id);
+    setHidden($("orderbook-pane"), !orderbook);
+    setHidden($("pro-market-workspace"), !pro);
+    if (id) setText(workshopTitle, activePlugin.name);
     changeOrderbookVisibility(shown && orderbook);
-    desktopPlugins.setActive(shown && !orderbook ? activePlugin : null);
+    const legacyPanel = shown && (id === "heatmap" || id === "replay") ? id : null;
+    if (legacyPanel) desktopPlugins.update(data);
+    desktopPlugins.setActive(legacyPanel);
+    if (enabled["pro-market"]) {
+      proWorkspace ??= createProMarketWorkspace({
+        host: $("pro-market-workspace"),
+        api,
+        onSelectSymbol: (code) => selectStock(code, false)
+      });
+      proWorkspace.update(data, shown && pro);
+    } else if (proWorkspace) {
+      proWorkspace.destroy();
+      proWorkspace = void 0;
+    }
+    workshop.update(enabled, shown && !id);
   }
   async function perform(task, done) {
     try {
@@ -8827,11 +11601,11 @@
       let item = rows.get(stock.code);
       if (!item) {
         const row = element("div", "", "stock-row");
-        const button = element("button", "", "stock-main");
+        const button2 = element("button", "", "stock-main");
         const name = element("div"), price = element("div");
         item = {
           row,
-          button,
+          button: button2,
           price,
           name: element("strong"),
           code: element("small"),
@@ -8849,10 +11623,10 @@
           name.append(item.name, metadata);
           price.append(item.value, item.change);
         }
-        button.append(name, price);
-        if (full) button.append(item.percent);
-        button.onclick = () => selectStock(stock.code);
-        row.append(button);
+        button2.append(name, price);
+        if (full) button2.append(item.percent);
+        button2.onclick = () => selectStock(stock.code);
+        row.append(button2);
         if (full) {
           const actions = element("div", "", "row-actions");
           const edit = element("button", "\u6301\u4ED3");
@@ -8902,17 +11676,17 @@
       setAttributeValue(item.row, "title", [stock.name, warning, presentation.detail].filter(Boolean).join("\n"));
       setAttributeValue(item.button, "aria-label", "\u76EF\u76D8 " + stock.name + (warning ? "\uFF0C" + warning : ""));
       setText(item.name, stock.name);
-      setText(item.code, displaySymbol(stock.code) + (presentation.label ? " \xB7 " + presentation.label : ""));
+      setText(item.code, displaySymbol(stock.code) + (presentation.label && (full || !warning) ? " \xB7 " + presentation.label : ""));
       const color = tone(quote?.changePct);
-      const percent2 = Number.isFinite(quote?.changePct) ? signed(quote.changePct) + "%" : "";
+      const percent3 = Number.isFinite(quote?.changePct) ? signed(quote.changePct) + "%" : "";
       setAttributeValue(item.price, "class", "stock-price " + color);
       setText(item.value, marketPrice(quote?.price, stock.code));
-      setText(item.change, percent2 || (quote ? "\u6DA8\u8DCC\u5E45\u672A\u63D0\u4F9B" : "\u7B49\u5F85\u884C\u60C5"));
+      setText(item.change, percent3 || (quote ? "\u6DA8\u8DCC\u5E45\u672A\u63D0\u4F9B" : "\u7B49\u5F85\u884C\u60C5"));
       setText(item.warning, full ? warning : warning ? "\u5F85\u66F4\u65B0" : "");
       const hideWarning = !warning;
       if (item.warning.hidden !== hideWarning) item.warning.hidden = hideWarning;
       if (full) {
-        setText(item.percent, percent2 || "\u2014");
+        setText(item.percent, percent3 || "\u2014");
         setAttributeValue(item.percent, "class", "stock-pct " + color);
         setAttributeValue(item.remove, "aria-label", "\u79FB\u51FA " + stock.name);
       }
@@ -8991,8 +11765,13 @@
     const presentation = quotePresentation(entry, settings().interval);
     if (tab === "home") {
       setText($("session"), presentation.session || marketSession(data.state.selected));
-      setAttributeValue($("connection"), "class", "connection " + (presentation.warning ? "error" : quote ? "ok" : ""));
-      setText($("connection"), presentation.summary);
+      const paused = data.suspended;
+      const failed = Boolean(entry?.error);
+      const status = paused ? "\u4F11\u7720\u5DF2\u6682\u505C" : failed ? quote ? "\u66F4\u65B0\u5EF6\u8FDF\uFF0C\u4FDD\u7559\u4E0A\u6B21\u62A5\u4EF7" : "\u6682\u672A\u53D6\u5F97\u62A5\u4EF7" : presentation.message;
+      const source = quote && Number.isFinite(quote.quotedAt) ? [status, presentation.provider, "\u62A5\u4EF7 " + presentation.stamp].filter(Boolean).join(" \xB7 ") : paused || failed ? [status, quote && presentation.provider, quote && "\u63A5\u6536 " + time(entry.received)].filter(Boolean).join(" \xB7 ") : presentation.summary;
+      setAttributeValue($("connection"), "class", "connection " + (paused || failed || presentation.warning ? "error" : quote ? "ok" : ""));
+      setText($("connection"), source);
+      $("quote-retry").hidden = !failed || paused;
       setAttributeValue($("connection"), "title", presentation.detail);
     }
     let footer = "\u7B49\u5F85\u884C\u60C5";
@@ -9005,6 +11784,7 @@
     setAttributeValue($("footer-status"), "title", presentation.detail);
   }
   function renderManualRefresh() {
+    $("quote-retry").disabled = refreshRequested;
     $("refresh").disabled = refreshRequested;
     $("refresh").setAttribute("aria-busy", String(refreshRequested));
     $("refresh-label").textContent = refreshRequested ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0\u884C\u60C5";
@@ -9013,16 +11793,18 @@
     if (!data) return;
     const stock = selectedStock();
     const active = tab === "home" && !document.hidden && !data.suspended;
-    const { markets, name, seriesConfigured, seriesRevision } = data.quoteSource;
-    const custom = settings().quoteSourceMode === "custom" && (!markets || markets.includes(import_market_symbols5.default.marketForSymbol(stock.code)));
+    const { markets: markets2, name, seriesConfigured, seriesRevision } = data.quoteSource;
+    const custom = settings().quoteSourceMode === "custom" && (!markets2 || markets2.includes(import_market_symbols6.default.marketForSymbol(stock.code)));
     marketChart.update(stock.code, active, custom && seriesConfigured ? seriesRevision : null);
     marketDetails.update(stock.code, active, { entry: currentEntry(), custom, source: name, interval: settings().interval, force });
     marketNews.update(stock, active, data.state.news, data.state.stocks);
   }
-  function renderPrimaryQuote(stock, quote) {
+  function renderPrimaryQuote(stock, entry) {
+    $("quote-step").hidden = data.state.stocks.length < 2;
+    const quote = entry?.quote;
     setText($("quote-name"), stock.name);
     setText($("quote-code"), displaySymbol(stock.code) + " \xB7 " + currency(stock.code));
-    setText($("price"), marketPrice(quote?.price, stock.code));
+    setMarketQuotePrice($("price"), entry, stock.code, { interval: settings().interval, active: tab === "home", motion: settings().motion, suspended: data.suspended });
     setText($("change"), signed(quote?.change));
     setText($("percent"), Number.isFinite(quote?.changePct) ? signed(quote.changePct) + "%" : "\u2014");
     const className = "quote-number " + tone(quote?.changePct);
@@ -9052,7 +11834,7 @@
       setAttributeValue($("privacy-toggle"), "aria-pressed", String(settings().private));
       setAttributeValue($("privacy-toggle"), "title", settings().private ? "\u663E\u793A\u6301\u4ED3\u91D1\u989D" : "\u9690\u85CF\u6301\u4ED3\u91D1\u989D");
       const stock = selectedStock(), entry = currentEntry();
-      renderPrimaryQuote(stock, entry?.quote);
+      renderPrimaryQuote(stock, entry);
       if (tab === "home") renderHome(stock, entry);
       else if (tab === "watchlist") renderStocks("watch-stocks");
       else if (tab === "portfolio") renderPortfolio();
@@ -9060,9 +11842,10 @@
       else if (tab === "settings") {
         syncControls();
         renderSourceStatus();
-      } else if (tab === "orderbook" && activePlugin !== "orderbook") desktopPlugins.update(data);
+      }
       renderQuoteStatus();
     }
+    syncPluginVisibility();
     updateMarketPanels();
     updateMood();
     processFeatures();
@@ -9084,13 +11867,12 @@
     tabScroll.set(tab, window.scrollY);
     tab = next;
     tabRevision++;
-    for (const button of document.querySelectorAll("[data-tab]")) {
-      button.classList.toggle("active", button.dataset.tab === tab);
-      button.setAttribute("aria-current", button.dataset.tab === tab ? "page" : "false");
+    for (const button2 of document.querySelectorAll("[data-tab]")) {
+      button2.classList.toggle("active", button2.dataset.tab === tab);
+      button2.setAttribute("aria-current", button2.dataset.tab === tab ? "page" : "false");
     }
     for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== "view-" + tab;
     $("page-title").textContent = titles[tab];
-    syncPluginVisibility();
     if (tab === "settings" && data) buildSettings();
     render();
     window.scrollTo(0, tabScroll.get(next) || 0);
@@ -9136,14 +11918,14 @@
     $("search-input").focus();
   }
   function searchButton(stock) {
-    const button = element("button", "", "search-result");
-    button.dataset.symbol = stock.code;
+    const button2 = element("button", "", "search-result");
+    button2.dataset.symbol = stock.code;
     const title = element("div");
     title.append(element("strong", stock.name), element("small", displaySymbol(stock.code)));
     const existing = data?.state.stocks.some((item) => item.code === stock.code);
-    button.append(title, element("span", existing ? "\u5DF2\u5728\u81EA\u9009 \xB7 \u76EF\u76D8" : "\uFF0B \u6DFB\u52A0", "link-button"));
-    button.onclick = () => addStock(stock.code);
-    return button;
+    button2.append(title, element("span", existing ? "\u5DF2\u5728\u81EA\u9009 \xB7 \u76EF\u76D8" : "\uFF0B \u6DFB\u52A0", "link-button"));
+    button2.onclick = () => addStock(stock.code);
+    return button2;
   }
   var adding = false;
   function setSearchBusy(busy) {
@@ -9194,7 +11976,7 @@
       if (direct && !results.some((stock) => stock.code === direct)) $("search-results").prepend(searchButton({ code: direct, name: displaySymbol(direct) }));
       if (focusedCode) {
         const buttons = [...$("search-results").querySelectorAll(".search-result")];
-        (buttons.find((button) => button.dataset.symbol === focusedCode) || buttons[0] || $("search-input")).focus();
+        (buttons.find((button2) => button2.dataset.symbol === focusedCode) || buttons[0] || $("search-input")).focus();
       }
       $("search-message").textContent = results.length || direct ? "\u9009\u62E9\u80A1\u7968\u52A0\u5165\u81EA\u9009" : "\u6682\u672A\u627E\u5230\uFF0C\u8BD5\u8BD5\u5B8C\u6574\u4EE3\u7801";
     } catch {
@@ -9203,14 +11985,14 @@
   }
   var settingsSections = [["general", "\u901A\u7528"], ["source", "\u884C\u60C5\u6765\u6E90"], ["pet", "\u684C\u5BA0"], ["widget", "\u684C\u9762\u5361\u7247"], ["muyu", "\u6728\u9C7C"], ["alerts", "\u63D0\u9192\u4E0E\u8BB0\u5F55"], ["about", "\u5173\u4E8E"]];
   for (const [key, label] of settingsSections) {
-    const button = element("button", label);
-    button.dataset.settingsPanel = key;
-    button.onclick = () => {
+    const button2 = element("button", label);
+    button2.dataset.settingsPanel = key;
+    button2.onclick = () => {
       if (!data || settingsPanel === key) return;
       settingsPanel = key;
       buildSettings();
     };
-    $("settings-nav").append(button);
+    $("settings-nav").append(button2);
   }
   function heading(title) {
     $("settings-content").append(element("h3", title));
@@ -9252,9 +12034,9 @@
     $("settings-content").append(row);
   }
   function settingsButton(label, action) {
-    const button = element("button", label, "button secondary");
-    button.onclick = action;
-    $("settings-content").append(button);
+    const button2 = element("button", label, "button secondary");
+    button2.onclick = action;
+    $("settings-content").append(button2);
   }
   function groupSettingsContent(container) {
     let body = container, actions = null;
@@ -9282,10 +12064,10 @@
     const sourceEpoch = ++sourceFormEpoch;
     const container = $("settings-content");
     container.replaceChildren();
-    for (const button of $("settings-nav").querySelectorAll("button")) {
-      const active = button.dataset.settingsPanel === settingsPanel;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-current", active ? "page" : "false");
+    for (const button2 of $("settings-nav").querySelectorAll("button")) {
+      const active = button2.dataset.settingsPanel === settingsPanel;
+      button2.classList.toggle("active", active);
+      button2.setAttribute("aria-current", active ? "page" : "false");
     }
     const header = element("header", "", "settings-panel-header");
     header.append(element("h2", settingsSections.find(([key]) => key === settingsPanel)[1]));
@@ -9355,9 +12137,9 @@
         ["\u6807\u51C6", { muted: false, motion: true, interval: 0.5 }],
         ["\u7701\u7535", { muted: true, motion: false, interval: 30 }]
       ]) {
-        const button = element("button", name);
-        button.onclick = () => perform(api.settings(values), () => toast("\u5DF2\u5207\u6362\u4E3A" + name));
-        presets.append(button);
+        const button2 = element("button", name);
+        button2.onclick = () => perform(api.settings(values), () => toast("\u5DF2\u5207\u6362\u4E3A" + name));
+        presets.append(button2);
       }
       container.append(presets);
       settingsButton("\u684C\u5BA0\u548C\u5361\u7247\u5F52\u4F4D", () => perform(api.window("reset"), () => toast("\u684C\u9762\u7EC4\u4EF6\u5DF2\u5F52\u4F4D")));
@@ -9489,6 +12271,7 @@
       storeJson("niulai:daily-session-v1:" + code, session.snapshot());
       for (const hit of alerts.evaluate({ quote: entry.quote, position: held, events })) {
         const label = hit.type === "pnl_amount" ? `\u7D2F\u8BA1\u76C8\u4E8F${hit.comparator === "lte" ? "\u8DCC\u81F3" : "\u8FBE\u5230"} ${currency(code)} ${fmt(hit.value)}` : hit.label;
+        proWorkspace?.recordAlert(code, hit, label, entry);
         toast(selectedStock().name + " \xB7 " + label);
         if (document.hidden && !data.suspended) api.notify(selectedStock().name + " \xB7 " + label).catch(() => {
         });
@@ -9531,7 +12314,7 @@
     $("motion-name").textContent = spec.label;
     $("motion-action").textContent = spec.action;
     gallery.replay(id);
-    for (const button of document.querySelectorAll("[data-motion]")) button.classList.toggle("selected", button.dataset.motion === id);
+    for (const button2 of document.querySelectorAll("[data-motion]")) button2.classList.toggle("selected", button2.dataset.motion === id);
   }
   function knock() {
     perform(api.knock());
@@ -9559,14 +12342,24 @@
       });
     }
   });
-  for (const button of document.querySelectorAll("[data-tab]")) button.onclick = () => changeTab(button.dataset.tab);
+  for (const button2 of document.querySelectorAll("[data-tab]")) button2.onclick = () => {
+    if (tab === "orderbook" && button2.dataset.tab === tab && activePlugin) changePlugin(null);
+    else changeTab(button2.dataset.tab);
+  };
   document.querySelector(".brand").onclick = (event) => {
     event.preventDefault();
     changeTab("home");
   };
-  for (const button of document.querySelectorAll(".add-stock")) button.onclick = openSearch;
+  for (const button2 of document.querySelectorAll(".add-stock")) button2.onclick = openSearch;
   $("header-search").onclick = openSearch;
   $("all-stocks").onclick = $("select-stock").onclick = () => changeTab("watchlist");
+  $("quote-retry").onclick = () => $("refresh").click();
+  function stepQuote(delta) {
+    const { stocks, selected } = data.state;
+    const index = stocks.findIndex((stock) => stock.code === selected);
+    if (stocks.length > 1 && index >= 0) selectStock(stocks[(index + delta + stocks.length) % stocks.length].code);
+  }
+  for (const button2 of $("quote-step").children) button2.onclick = () => stepQuote(Number(button2.dataset.step));
   $("refresh").onclick = async () => {
     if (refreshRequested || !data) return;
     refreshRequested = true;
@@ -9670,7 +12463,7 @@
     searchComposing = false;
     clearTimeout(searchTimer);
   });
-  for (const button of document.querySelectorAll("[data-code]")) button.onclick = () => addStock(button.dataset.code);
+  for (const button2 of document.querySelectorAll("[data-code]")) button2.onclick = () => addStock(button2.dataset.code);
   var taps = [];
   $("pet").onclick = () => {
     const now = Date.now();
@@ -9692,15 +12485,20 @@
   $("wood-round").onclick = () => perform(api.newRound());
   $("wood-floating").onclick = () => perform(api.settings({ petEnabled: true, petMode: "muyu" }), () => toast("\u684C\u5BA0\u6728\u9C7C\u5DF2\u5F00\u542F"));
   for (const spec of catalog) {
-    const button = element("button", "", "motion-option");
-    button.dataset.motion = spec.id;
-    button.append(element("strong", spec.label), element("small", spec.action));
-    button.onclick = () => previewMotion(spec.id);
-    $("motion-list").append(button);
+    const button2 = element("button", "", "motion-option");
+    button2.dataset.motion = spec.id;
+    button2.append(element("strong", spec.label), element("small", spec.action));
+    button2.onclick = () => previewMotion(spec.id);
+    $("motion-list").append(button2);
   }
   $("preview-floating").onclick = () => perform(api.window("preview", motionPreview));
   document.addEventListener("keydown", (event) => {
     if (event.isComposing) return;
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && tab === "home" && data?.state && ["ArrowUp", "ArrowDown"].includes(event.key) && !document.querySelector("dialog[open]") && !event.target.closest("input,select,textarea,[contenteditable],.market-chart")) {
+      event.preventDefault();
+      if (!event.repeat) stepQuote(event.key === "ArrowUp" ? -1 : 1);
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       openSearch();
@@ -9717,8 +12515,10 @@
     }
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopAudio();
-    syncPluginVisibility();
+    if (document.hidden) {
+      stopAudio();
+      if (data?.state) setMarketQuotePrice($("price"), currentEntry(), data.state.selected, { active: false });
+    }
     render();
   });
   window.addEventListener("online", () => perform(api.refresh()));

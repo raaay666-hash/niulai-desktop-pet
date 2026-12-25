@@ -1,5 +1,6 @@
 const { normalizeMarketSymbol, displaySymbol } = require('./market-symbols');
 
+const DEFAULT_WORKSHOP_PLUGINS = Object.freeze({ 'pro-market': false, heatmap: true, replay: true });
 const DEFAULTS = Object.freeze({
   theme: 'system', sound: false, muted: false, mamaSound: false, volume: 0.9, motion: true, interval: .5,
   private: true, scene: 0, smartScene: true, autoActions: true, updateNotifications: true,
@@ -7,7 +8,7 @@ const DEFAULTS = Object.freeze({
   petScale: 100, muyuSound: false, muyuEffects: true, muyuCount: true,
   widgetEnabled: false, widgetTheme: 'system', widgetSparkline: true, widgetBull: true,
   emotionMemory: false, closeSummary: false,
-  quoteSourceMode: 'public', quoteSourceFallback: false,
+  quoteSourceMode: 'public', quoteSourceFallback: false, workshopPlugins: DEFAULT_WORKSHOP_PLUGINS,
   quietOffice: { enabled: false, start: '09:30', end: '11:30' }
 });
 const DEFAULT_STOCKS = [
@@ -26,6 +27,10 @@ function normalizeSettings(raw = {}) {
   for (const [key, fallback] of Object.entries(DEFAULTS)) {
     if (typeof fallback === 'boolean' && typeof raw[key] === 'boolean') result[key] = raw[key];
   }
+  result.workshopPlugins = Object.fromEntries(Object.entries(DEFAULT_WORKSHOP_PLUGINS).map(([id, fallback]) => {
+    const enabled = raw.workshopPlugins?.[id];
+    return [id, typeof enabled === 'boolean' ? enabled : fallback];
+  }));
   for (const key of ['theme', 'widgetTheme']) {
     if (['system', 'light', 'dark'].includes(raw[key])) result[key] = raw[key];
   }

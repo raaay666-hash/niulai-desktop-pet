@@ -1,0 +1,431 @@
+.plugin-workshop {
+  --workshop-accent: light-dark(#35456e, #c6d0ee);
+  --workshop-accent-ink: light-dark(#fff, #212a40);
+  --workshop-accent-soft: light-dark(#e9ecf5, #30394e);
+  --workshop-feature: light-dark(#eef0f5, #252a36);
+  --workshop-feature-line: light-dark(#d7dce7, #3d4556);
+  width: 100%;
+  max-width: 1150px;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.plugin-workshop__bar,
+.plugin-workshop__tool-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  min-height: 44px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.plugin-workshop__tabs {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  gap: 25px;
+}
+
+.plugin-workshop__tabs button {
+  min-height: 40px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  padding: 0 3px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.plugin-workshop__tabs button:hover,
+.plugin-workshop__tabs button[aria-pressed="true"] {
+  color: var(--text);
+}
+
+.plugin-workshop__tabs button[aria-pressed="true"] {
+  border-bottom-color: var(--workshop-accent);
+  font-weight: 650;
+}
+
+.plugin-workshop__count,
+.plugin-workshop__feature-kicker {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.plugin-workshop__featured {
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  align-items: stretch;
+  min-height: 252px;
+  overflow: hidden;
+  border: 1px solid var(--workshop-feature-line);
+  border-radius: 10px;
+  background: var(--workshop-feature);
+}
+
+.plugin-workshop__feature-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-width: 0;
+  padding: clamp(20px, 3.4vw, 43px);
+}
+
+.plugin-workshop__feature-kicker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  margin-bottom: 9px;
+  font-weight: 600;
+}
+
+.plugin-workshop__feature-title {
+  margin: 0;
+  font-size: clamp(25px, 3.5vw, 40px);
+  line-height: 1.16;
+  font-weight: 690;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+
+.plugin-workshop__description {
+  max-width: 38ch;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.plugin-workshop__actions,
+.plugin-workshop__item-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+}
+
+.plugin-workshop__actions {
+  margin-top: 20px;
+}
+
+.plugin-workshop__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 35px;
+  padding: 6px 13px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.plugin-workshop__button:hover:not(:disabled) {
+  border-color: var(--workshop-accent);
+  background: var(--workshop-accent-soft);
+  color: var(--workshop-accent);
+}
+
+.plugin-workshop__button--primary {
+  border-color: var(--workshop-accent);
+  background: var(--workshop-accent);
+  color: var(--workshop-accent-ink);
+}
+
+.plugin-workshop__button--primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--workshop-accent) 88%, var(--text));
+  color: var(--workshop-accent-ink);
+}
+
+.plugin-workshop__button--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.plugin-workshop__button--quiet:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+.plugin-workshop__button:focus-visible,
+.plugin-workshop__tabs button:focus-visible {
+  outline-color: var(--workshop-accent);
+}
+
+/* Abstract terminal panes, without prices or market data. */
+.plugin-workshop__feature-visual {
+  --visual-grid: #93a4cb1e;
+  --visual-frame: #9cafd469;
+  --visual-mark: #c7d5f8;
+  --visual-shadow: #6e84b0;
+  position: relative;
+  min-height: 175px;
+  overflow: hidden;
+  border-left: 1px solid var(--workshop-feature-line);
+  background-color: light-dark(#2b354a, #1b2232);
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 20px, var(--visual-grid) 20px 21px),
+    repeating-linear-gradient(90deg, transparent 0 20px, var(--visual-grid) 20px 21px);
+  background-position: center;
+}
+
+.plugin-workshop__feature-visual::before {
+  position: absolute;
+  inset: 15% 10%;
+  border: 1px solid var(--visual-frame);
+  border-radius: 4px;
+  background-color: #151e3370;
+  background-image:
+    linear-gradient(var(--visual-frame), var(--visual-frame)),
+    linear-gradient(var(--visual-frame), var(--visual-frame)),
+    linear-gradient(var(--visual-frame), var(--visual-frame)),
+    radial-gradient(circle, var(--visual-mark) 0 2px, transparent 2.5px),
+    radial-gradient(circle, var(--visual-shadow) 0 2px, transparent 2.5px),
+    radial-gradient(circle, var(--visual-shadow) 0 2px, transparent 2.5px);
+  background-repeat: no-repeat;
+  background-position: 0 16%, 21% 100%, 78% 100%, 4% 4.75%, 8% 4.75%, 12% 4.75%;
+  background-size: 100% 1px, 1px 84%, 1px 84%, 8px 8px, 8px 8px, 8px 8px;
+  box-shadow: 0 12px 32px #0d142452;
+  content: '';
+}
+
+.plugin-workshop__feature-visual::after {
+  position: absolute;
+  inset: 34% 14% 23%;
+  background-image:
+    linear-gradient(var(--visual-shadow), var(--visual-shadow)),
+    linear-gradient(var(--visual-mark), var(--visual-mark)),
+    linear-gradient(var(--visual-shadow), var(--visual-shadow)),
+    linear-gradient(var(--visual-shadow), var(--visual-shadow)),
+    linear-gradient(var(--visual-shadow), var(--visual-shadow)),
+    linear-gradient(var(--visual-mark), var(--visual-mark)),
+    linear-gradient(var(--visual-shadow), var(--visual-shadow)),
+    linear-gradient(var(--visual-mark), var(--visual-mark)),
+    linear-gradient(var(--visual-shadow), var(--visual-shadow)),
+    linear-gradient(var(--visual-mark), var(--visual-mark)),
+    linear-gradient(var(--visual-shadow), var(--visual-shadow)),
+    linear-gradient(var(--visual-shadow), var(--visual-shadow)),
+    repeating-linear-gradient(0deg, transparent 0 23px, var(--visual-grid) 23px 24px);
+  background-repeat: no-repeat;
+  background-position:
+    0 13%, 0 38%, 0 63%, 0 88%,
+    29% 80%, 37% 62%, 45% 65%, 53% 44%, 61% 38%, 69% 10%,
+    100% 35%, 100% 62%, 50% 60%;
+  background-size:
+    9% 5px, 13% 5px, 8% 5px, 11% 5px,
+    4% 23%, 4% 32%, 4% 21%, 4% 37%, 4% 28%, 4% 35%,
+    11% 6px, 16% 6px, 52% 100%;
+  content: '';
+}
+
+.plugin-workshop__directory {
+  margin-top: 24px;
+}
+
+.plugin-workshop__section-title {
+  margin-bottom: 10px;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 650;
+}
+
+.plugin-workshop__list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  list-style: none;
+}
+
+.plugin-workshop__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 13px 16px;
+  min-height: 71px;
+}
+
+.plugin-workshop__item + .plugin-workshop__item {
+  border-top: 1px solid var(--line);
+}
+
+.plugin-workshop__icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--soft);
+  color: var(--workshop-accent);
+}
+
+.plugin-workshop__icon:empty::before {
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  background:
+    linear-gradient(currentColor, currentColor) 2px 4px / 10px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) 2px 7px / 5px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) 2px 10px / 7px 1px no-repeat;
+  content: '';
+}
+
+.plugin-workshop__item[data-plugin-id="pro-market"] .plugin-workshop__icon:empty::before {
+  width: 17px;
+  border: 0;
+  background:
+    linear-gradient(currentColor, currentColor) 2px 5px / 1px 9px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 8px / 5px 4px no-repeat,
+    linear-gradient(currentColor, currentColor) 8px 1px / 1px 10px no-repeat,
+    linear-gradient(currentColor, currentColor) 6px 3px / 5px 5px no-repeat,
+    linear-gradient(currentColor, currentColor) 14px 3px / 1px 11px no-repeat,
+    linear-gradient(currentColor, currentColor) 12px 6px / 5px 4px no-repeat;
+}
+
+.plugin-workshop__item[data-plugin-id="heatmap"] .plugin-workshop__icon:empty::before {
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+}
+
+.plugin-workshop__item[data-plugin-id="replay"] .plugin-workshop__icon:empty::before {
+  border-radius: 50%;
+  background:
+    linear-gradient(currentColor, currentColor) 7px 3px / 1px 5px no-repeat,
+    linear-gradient(currentColor, currentColor) 7px 7px / 4px 1px no-repeat;
+}
+
+.plugin-workshop__item-copy {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 10px;
+  min-width: 0;
+}
+
+.plugin-workshop__item-title {
+  grid-row: 1;
+  grid-column: 1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.plugin-workshop__item-description {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.plugin-workshop__item-meta {
+  grid-row: 1;
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.plugin-workshop__status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.plugin-workshop__status[data-state="enabled"] {
+  background: var(--workshop-accent-soft);
+  color: var(--workshop-accent);
+}
+
+.plugin-workshop__item-actions {
+  justify-content: flex-end;
+}
+
+.plugin-workshop__empty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 14px 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.plugin-workshop__tool-header {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+}
+
+.plugin-workshop__tool-header h2 {
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+@media (max-width: 840px) {
+  .plugin-workshop__featured { min-height: 223px; }
+  .plugin-workshop__feature-copy { padding: 22px; }
+  .plugin-workshop__feature-title { font-size: clamp(24px, 3.9vw, 34px); }
+  .plugin-workshop__item { padding-inline: 13px; }
+}
+
+@media (max-width: 600px) {
+  .plugin-workshop__bar { margin-bottom: 12px; }
+  .plugin-workshop__tabs { gap: 17px; }
+  .plugin-workshop__featured { grid-template-columns: minmax(0, 1fr); }
+  .plugin-workshop__feature-copy { padding: 19px; }
+  .plugin-workshop__feature-visual {
+    min-height: 128px;
+    border-top: 1px solid var(--workshop-feature-line);
+    border-left: 0;
+  }
+  .plugin-workshop__feature-visual::before { inset: 11% 14%; }
+  .plugin-workshop__feature-visual::after { inset: 31% 18% 24%; }
+  .plugin-workshop__directory { margin-top: 18px; }
+  .plugin-workshop__item { grid-template-columns: auto minmax(0, 1fr); }
+  .plugin-workshop__item-actions { grid-column: 2; justify-content: flex-start; }
+  .plugin-workshop__icon { width: 34px; height: 34px; }
+}
+
+@media (max-width: 430px) {
+  .plugin-workshop__item-copy { display: flex; flex-direction: column; align-items: flex-start; }
+}
+
+@media (pointer: coarse) {
+  .plugin-workshop__button,
+  .plugin-workshop__tabs button { min-height: 44px; }
+}

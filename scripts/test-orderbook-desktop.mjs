@@ -15,11 +15,9 @@ const profile = await fs.mkdtemp(path.join(temp, 'niulai-orderbook-'));
 const output = process.env.NIULAI_QA_OUTPUT || profile;
 const report = path.join(output, 'orderbook-export.json');
 const executable = process.env.NIULAI_QA_EXECUTABLE;
-const manifestOverride = process.env.NIULAI_QA_PLUGIN_MANIFEST;
-if (manifestOverride) assert.ok(path.isAbsolute(manifestOverride), 'Supply an absolute plugin manifest path');
-const manifest = manifestOverride || (executable
+const manifest = executable
   ? path.resolve(path.dirname(executable), '..', 'niulai-orderbook.niulai-plugin.json')
-  : path.join(root, 'plugins/niulai-orderbook.niulai-plugin.json'));
+  : path.join(root, 'plugins/niulai-orderbook.niulai-plugin.json');
 const errors = [];
 let app;
 let page;
@@ -65,6 +63,7 @@ async function launch() {
   page.on('pageerror', error => errors.push(error.message));
   await page.waitForFunction(() => window.__NIULAI_RENDERER_READY__);
   await page.locator('[data-tab=orderbook]').click();
+  await page.locator('[data-workshop-action=open][data-plugin-id=orderbook]').click();
   await page.waitForFunction(() => /安装/.test(document.querySelector('#ob-status').textContent));
 }
 

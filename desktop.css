@@ -332,3 +332,8 @@ dialog { overscroll-behavior: contain; scrollbar-gutter: stable; }
   #settings-nav { position: static; flex-direction: row; flex-wrap: wrap; }
   .watchlist-table { --watch-price: 68px; --watch-percent: 61px; --watch-actions: 80px; --watch-padding: 8px; --watch-gap: 6px; }
 }
+
+/* Keep the exact current quote available to accessibility tools; only the visual mirror moves. */
+.live-price-host { position: relative; font-variant-numeric: tabular-nums; }
+.live-price-exact { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.live-price-motion { font: inherit; line-height: 1; vertical-align: baseline; --number-flow-mask-height: .12em; --number-flow-mask-width: .2em; }

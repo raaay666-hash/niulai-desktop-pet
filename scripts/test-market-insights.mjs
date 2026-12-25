@@ -226,7 +226,7 @@ try {
   assert.match(await detail.locator('table.market-book-bid tbody tr').first().textContent(), /100\.125/);
   await page.locator('[data-period=minute]').click();
   await readyChart('授权测试行情');
-  await chart.locator('canvas').focus();
+  await chart.locator('.market-plot canvas').focus();
   await page.keyboard.press('Home');
   assert.match(await chart.locator('.market-chart-stats').textContent(), /09:30/);
   await page.keyboard.press('End');

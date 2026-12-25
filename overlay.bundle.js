@@ -71,7 +71,7 @@
         if (/^gb_[a-z][a-z0-9.-]{0,11}$/.test(lower)) {
           return allowed.includes(MARKET.US) ? lower : null;
         }
-        value = value.replace(/^\$/, "").replace(/\.us$/i, "").replace(/^us/i, "");
+        value = value.replace(/^\$/, "").replace(/\.us$/i, "").replace(/^us[:._-]/i, "").replace(/^us(?=[A-Z][A-Z0-9.-]*$)/, "");
         if (/^[a-z][a-z0-9.-]{0,11}$/i.test(value) && /[a-z]/i.test(value)) {
           const ticker = value.replace(/[^a-z0-9.-]/gi, "").toLowerCase();
           return ticker && allowed.includes(MARKET.US) ? `gb_${ticker}` : null;
@@ -102,13 +102,13 @@
         const results = [];
         for (const row of decodeJavascriptString(match[1]).split("^")) {
           const [prefix, rawCode, name, , type] = row.split("~");
-          if (!prefix || !rawCode || type !== "GP") continue;
+          if (!prefix || !rawCode || !/^(?:GP(?:-[AB])?|ZS|JJ|ETF|LOF)$/.test(type || "")) continue;
           let code2 = null;
-          if (prefix === "sh" || prefix === "sz") code2 = `s_${prefix}${rawCode}`;
-          else if (prefix === "hk") code2 = `rt_hk${String(rawCode).padStart(5, "0")}`;
+          if ((prefix === "sh" || prefix === "sz") && /^\d{6}$/.test(rawCode)) code2 = `s_${prefix}${rawCode}`;
+          else if (prefix === "hk" && /^\d{1,5}$/.test(rawCode)) code2 = `rt_hk${String(rawCode).padStart(5, "0")}`;
           else if (prefix === "us") {
             const ticker = String(rawCode).replace(/\.(oq|o|n|a|ps|k)$/i, "").toLowerCase();
-            code2 = `gb_${ticker}`;
+            if (/^[a-z][a-z0-9.-]{0,11}$/.test(ticker)) code2 = `gb_${ticker}`;
           }
           if (!code2 || !allowed.includes(marketForSymbol2(code2)) || seen.has(code2)) continue;
           seen.add(code2);
@@ -165,11 +165,14 @@
             hour: "2-digit",
             minute: "2-digit",
             second: "2-digit",
+            hour12: false,
             hourCycle: "h23"
           }));
         }
         const parts = Object.fromEntries(clockFormats.get(zone).formatToParts(new Date(now)).map((part) => [part.type, part.value]));
-        const minute = Number(parts.hour) * 60 + Number(parts.minute);
+        const hour = Number(parts.hour) % 24;
+        parts.hour = String(hour).padStart(2, "0");
+        const minute = hour * 60 + Number(parts.minute);
         const dateKey = `${parts.year}-${parts.month}-${parts.day}`;
         let phase = "closed";
         if (["Sat", "Sun"].includes(parts.weekday)) phase = "weekend";
@@ -280,14 +283,14 @@
         const price = Number.parseFloat(parts[layout.price]);
         const change = Number.parseFloat(parts[layout.change]);
         const changePct = Number.parseFloat(parts[layout.changePct]);
-        if (![price, change, changePct].every(Number.isFinite)) return null;
+        if (!(price > 0) || ![price, change, changePct].every(Number.isFinite)) return null;
         const providedPrevClose = Number.parseFloat(parts[layout.prevClose]);
         const quote = {
           code: symbol,
           name: parts[layout.name] || String(symbol).replace(/^(s_|rt_hk|gb_)/, ""),
           price,
           change,
-          prevClose: Number.isFinite(providedPrevClose) ? providedPrevClose : price - change,
+          prevClose: Number.isFinite(providedPrevClose) && providedPrevClose > 0 ? providedPrevClose : price - change,
           changePct,
           volume: parts[layout.volume] || "",
           amount: parts[layout.amount] || "",
@@ -348,14 +351,14 @@
         const price = Number.parseFloat(parts[3]);
         const change = Number.parseFloat(parts[detailed ? 31 : 4]);
         const changePct = Number.parseFloat(parts[detailed ? 32 : 5]);
-        if (![price, change, changePct].every(Number.isFinite)) return null;
+        if (!(price > 0) || ![price, change, changePct].every(Number.isFinite)) return null;
         const providedPrevClose = Number.parseFloat(parts[4]);
         const quote = {
           code: symbol,
           name: parts[1] || String(symbol).replace(/^(s_|rt_hk|gb_)/, ""),
           price,
           change,
-          prevClose: detailed && Number.isFinite(providedPrevClose) ? providedPrevClose : price - change,
+          prevClose: detailed && Number.isFinite(providedPrevClose) && providedPrevClose > 0 ? providedPrevClose : price - change,
           changePct,
           volume: parts[6] || "",
           amount: parts[detailed ? 37 : 7] || "",
@@ -878,7 +881,7 @@
     return promise;
   }
   var BullMotion = class {
-    constructor(canvas, fallback, { assetBase = "assets/frames/", player = new FramePlayer(), fps = 60, miniFps = 30, transitionMs = 0, breathing = false, prepareSheet = null, highQuality = false } = {}) {
+    constructor(canvas, fallback, { assetBase = "assets/frames/", player = new FramePlayer(), fps = 60, miniFps = 30, transitionMs = 0, breathing = false, prepareSheet = null, highQuality = false, active = true, initialState = "idle" } = {}) {
       this.canvas = canvas;
       this.fallback = fallback;
       this.assetBase = assetBase;
@@ -889,7 +892,7 @@
       this.breathing = breathing;
       this.prepareSheet = prepareSheet;
       this.highQuality = highQuality;
-      this.active = true;
+      this.active = active;
       this.motion = true;
       this.mini = false;
       this.raf = 0;
@@ -897,7 +900,7 @@
       this.requested = 0;
       this.sheet = null;
       this.draw = this.draw.bind(this);
-      this.state("idle");
+      if (initialState) this.state(initialState);
     }
     async select(id, replay, options) {
       if (!bull_frames_default.clips[id]) id = "loading";
@@ -986,7 +989,7 @@
       const x = (w - width) / 2, y = h - height - h * 0.01;
       const blend = this.transition ? smooth2((clock - this.transition.started) / this.transitionMs) : 1;
       if (blend >= 1) this.transition = null;
-      const continuous = breath > 0 || this.transition || this.hasContinuousEffects();
+      const continuous = breath > 0 || this.transition || this.hasContinuousEffects(frame);
       const key = [this.sheetName, frame.index, w, h, this.mini, this.motion, continuous ? clock : 0, drawing.key].join(":");
       const ticking = this.motion && (this.player.id !== "muyu" || this.player.knocking || this.transition);
       if (key === this.renderKey) {
@@ -5706,7 +5709,7 @@
       const image = new Image();
       image.onload = async () => {
         try {
-          await image.decode();
+          if (image.decode) await image.decode();
           record.image = image;
           imageMetadata.set(image, { name, page: index });
           resolve(image);
@@ -5803,11 +5806,11 @@
     interact(id) {
       return this.replay(id, { finishCurrent: true });
     }
-    hasContinuousEffects() {
-      return this.motion && this.player.id === "cover";
+    hasContinuousEffects(frame) {
+      return this.motion && this.player.id === "cover" && (!frame || frame.elapsed >= 280 && frame.elapsed < 1400);
     }
     drawEffects(context, { frame, clock, x: left, y: top, width, height }) {
-      if (!this.hasContinuousEffects()) return;
+      if (!this.hasContinuousEffects(frame)) return;
       const onset = Math.min(1, Math.max(0, (frame.elapsed - 280) / 180));
       const release = Math.min(1, Math.max(0, (1400 - frame.elapsed) / 200));
       context.save();
@@ -5850,10 +5853,14 @@
   function currency(code2) {
     return { cn: "CNY", hk: "HKD", us: "USD" }[marketForSymbol(code2)];
   }
+  var sessionFormats = /* @__PURE__ */ new Map();
   function marketSession(code2, now = /* @__PURE__ */ new Date()) {
     const market = marketForSymbol(code2);
     const zone = market === "us" ? "America/New_York" : "Asia/Shanghai";
-    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(now).map((p) => [p.type, p.value]));
+    if (!sessionFormats.has(zone)) {
+      sessionFormats.set(zone, new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }));
+    }
+    const parts = Object.fromEntries(sessionFormats.get(zone).formatToParts(now).map((p) => [p.type, p.value]));
     const minute = Number(parts.hour) % 24 * 60 + Number(parts.minute);
     if (parts.weekday === "Sat" || parts.weekday === "Sun") return "\u5468\u672B\u4F11\u5E02";
     if (market === "us") return minute >= 570 && minute < 960 ? "\u5E38\u89C4\u4EA4\u6613\u65F6\u6BB5" : "\u5E38\u89C4\u65F6\u6BB5\u5916";
@@ -5872,7 +5879,7 @@
   var numberFormats = /* @__PURE__ */ new Map();
   var priceFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
   var hkPriceFormat = new Intl.NumberFormat("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 4 });
-  var localClock = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  var localClock = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, hourCycle: "h23" });
   var receiptClock = new Intl.DateTimeFormat("zh-CN", {
     month: "2-digit",
     day: "2-digit",
@@ -5880,6 +5887,7 @@
     minute: "2-digit",
     second: "2-digit",
     fractionalSecondDigits: 3,
+    hour12: false,
     hourCycle: "h23"
   });
   var sourceClocks = /* @__PURE__ */ new Map();
@@ -5915,6 +5923,7 @@
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
+      hour12: false,
       hourCycle: "h23",
       second: precision === "minute" ? void 0 : "2-digit",
       fractionalSecondDigits: precision === "millisecond" ? 3 : void 0
@@ -5941,6 +5950,8 @@
     return {
       ...health,
       label,
+      provider,
+      stamp,
       session: us ? currentSession + (label && quote.session !== clock.phase ? ` \xB7 \u6700\u8FD1${label}\u62A5\u4EF7` : "") : marketSession(quote.code),
       summary: isPush ? `${prefix}${provider}${label ? " \xB7 " + label : ""}` : `${prefix}${provider} \xB7 ${quoteText}`,
       compact: `${prefix}${custom || quote.fallbackFrom ? provider + " \xB7 " : ""}${quoteText}`,
@@ -5996,9 +6007,14 @@
   }
 
   // niulai-android/web/market-mood.mjs
+  var moodFormats = /* @__PURE__ */ new Map();
   function sessionPhase(code2, now) {
     const us = marketForSymbol(code2) === "us", hk = marketForSymbol(code2) === "hk";
-    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: us ? "America/New_York" : "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(now)).map((p2) => [p2.type, p2.value]));
+    const zone = us ? "America/New_York" : "Asia/Shanghai";
+    if (!moodFormats.has(zone)) {
+      moodFormats.set(zone, new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }));
+    }
+    const p = Object.fromEntries(moodFormats.get(zone).formatToParts(new Date(now)).map((p2) => [p2.type, p2.value]));
     const m = Number(p.hour) % 24 * 60 + Number(p.minute), day = `${p.year}-${p.month}-${p.day}`;
     let phase = "closed";
     if (p.weekday === "Sat" || p.weekday === "Sun") phase = "weekend";
@@ -6071,20 +6087,22 @@
       const now = performance.now();
       if (now - this.lastPlayed < 480) return;
       this.lastPlayed = now;
+      const epoch = this.epoch || 0;
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       this.context ??= new AudioContext();
       const context = this.context;
       await context.resume();
+      if (epoch !== (this.epoch || 0)) return;
       this.loading ??= fetch(this.url).then((response) => {
         if (!response.ok) throw new Error("\u58F0\u97F3\u52A0\u8F7D\u5931\u8D25");
         return response.arrayBuffer();
       }).then((buffer2) => context.decodeAudioData(buffer2)).catch((error) => {
         this.loading = null;
+        this.lastPlayed = -Infinity;
         throw error;
       });
-      const epoch = this.epoch;
       const buffer = await this.loading;
-      if (epoch !== this.epoch) return;
+      if (epoch !== (this.epoch || 0)) return;
       for (const voice3 of this.sources) voice3.gain.gain.setTargetAtTime(this.volume * 0.4, context.currentTime, 0.02);
       if (this.sources.size >= 2) this.sources.values().next().value.source.stop();
       const source = context.createBufferSource(), gain = context.createGain();
@@ -6110,6 +6128,13 @@
         }
       }
       this.sources.clear();
+      if (this.context && this.context.state === "running") {
+        try {
+          this.context.suspend().catch(() => {
+          });
+        } catch {
+        }
+      }
     }
   };
 

@@ -116,21 +116,6 @@
   padding-inline: var(--watch-inset);
 }
 
-#view-home .market-chart { padding: 8px 18px 12px; margin: 0; border: 0; border-radius: 0; }
-#view-home .market-chart-heading, #view-home .market-chart-toolbar { flex-wrap: wrap; gap: 6px 12px; }
-#view-home .market-chart h2 { font-size: 14px; }
-#view-home .market-periods { padding: 0; border-radius: 0; background: transparent; }
-#view-home .market-periods button { border-radius: 0; border-bottom: 2px solid transparent; min-height: 32px; }
-#view-home .market-periods button[aria-pressed=true] { background: none; color: var(--blue); border-color: var(--blue); box-shadow: none; }
-#view-home .market-chart-toolbar { margin-top: 2px; }
-#view-home .market-adjustment { border-radius: 4px; }
-#view-home .market-chart-stats { gap: 6px 12px; padding: 7px 0 3px; }
-#view-home .market-chart-stats b { font-weight: 580; white-space: nowrap; }
-#view-home .market-plot, #view-home .market-plot canvas { height: clamp(216px, 41vh, 340px); }
-#view-home .market-chart-range input { appearance: none; display: block; height: 20px; min-height: 20px; }
-#view-home .market-chart-range input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--line); }
-#view-home .market-chart-range input::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; margin-top: -3.5px; border-radius: 50%; background: var(--blue); }
-#view-home .market-chart-source { min-height: 17px; }
 #view-home h2[tabindex="-1"] { scroll-margin-top: 14px; }
 
 @media (max-width: 940px) {
@@ -139,9 +124,6 @@
   .hero .pet-scene { padding-right: 9px; }
   .hero #pet { width: 62px; height: 62px; }
   .watch-column { --watch-inset: 6px; --watch-column-gap: 5px; padding-inline: 7px; }
-  #view-home .market-chart { padding-inline: 14px; }
-  #view-home .market-chart-basis { flex: 1 1 118px; overflow-wrap: anywhere; }
-  #view-home .market-chart-toolbar > div { margin-left: auto; }
 }
 @media (max-width: 670px), (max-height: 470px) {
   .watch-column { position: static; }

@@ -1,6 +1,6 @@
 {
   "name": "niulai-desktop-pet",
-  "version": "1.8.3",
+  "version": "1.8.4",
   "description": "支持 A 股、港股、美股的二维桌宠与桌面盯盘面板",
   "main": "main.js",
   "author": "Ray",
@@ -15,6 +15,7 @@
     "test:charts": "npm run build:renderer && node scripts/test-market-chart.mjs --desktop-only",
     "test:single-instance": "node scripts/test-single-instance.cjs",
     "test:desktop": "node scripts/verify-desktop.mjs",
+    "test:workshop": "npm run build:renderer && node scripts/test-plugin-workshop.mjs",
     "test:experience": "node scripts/build-renderer.js && node scripts/test-desktop-experience.mjs",
     "test:motion": "node scripts/build-renderer.js && node scripts/test-desktop-motion.mjs",
     "test:colors": "node scripts/test-desktop-colors.cjs",
@@ -28,7 +29,9 @@
     "test:hq": "node scripts/test-desktop-hq.mjs",
     "test:feedback": "node scripts/build-renderer.js && node niulai-android/scripts/prepare.mjs && node scripts/test-feedback.mjs"
   },
-  "dependencies": {},
+  "dependencies": {
+    "number-flow": "0.6.2"
+  },
   "devDependencies": {
     "@electron/asar": "3.4.1",
     "electron": "^33.2.0",
@@ -51,10 +54,14 @@
       "index.html",
       "desktop.css",
       "renderer-modules/market-chart.css",
+      "docs/third-party-number-flow.txt",
       "renderer-modules/market-insights.css",
       "renderer-modules/market-panels.css",
       "renderer-modules/desktop-plugins.css",
+      "renderer-modules/plugin-workshop.css",
+      "renderer-modules/pro-market-workspace.css",
       "renderer-modules/desktop-settings.css",
+      "renderer-modules/watch.css",
       "renderer.bundle.js",
       "overlay.html",
       "overlay.css",

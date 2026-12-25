@@ -712,7 +712,11 @@ handle('desktop:custom-series', async (event, code, period, adjustment) => {
   if (suspended) throw new Error('系统休眠，行情已暂停');
   const config = customQuoteConfig;
   if (state.settings.quoteSourceMode !== 'custom' || !config?.seriesUrl || !config.markets.includes(marketForSymbol(code))) throw new Error('自有走势接口未配置');
-  try { return await fetchCustomSeries(code, period, adjustment, config); }
+  try {
+    const result = await fetchCustomSeries(code, period, adjustment, config);
+    const seriesKey = createHash('sha256').update(JSON.stringify([config.seriesUrl, config.symbolFormat])).digest('hex');
+    return { ...result, seriesKey };
+  }
   catch (error) {
     if (!state.settings.quoteSourceFallback) throw error;
     return { fallbackFrom: config.name };

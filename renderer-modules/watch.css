@@ -1,0 +1,57 @@
+/* Keep the quote and its timestamp together across both desktop views. */
+.hero .quote-instrument { align-items: center; gap: 4px 10px; }
+.hero .session { background: var(--soft); color: var(--muted); padding: 3px 6px; border-radius: 4px; }
+#quote-step { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; }
+#quote-step button { width: 28px; height: 24px; padding: 0; border: none; background: transparent; color: var(--muted); font: 19px/1 Arial; }
+#quote-step button + button { border-left: 1px solid var(--line); }
+#quote-step button:hover { color: var(--blue); background: var(--blue-soft); }
+.hero .quote-number { align-items: center; gap: 4px 14px; }
+.hero .quote-number > div, .pro-market-workspace .pmw-price-line > span {
+  font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+#percent, .pro-market-workspace .pmw-price-line > span:not(:empty) {
+  padding: 3px 7px; border-radius: 4px; background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.hero .quote-number > div { align-items: center; }
+.quote-source .connection, .pro-market-workspace .pmw-feed {
+  font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted);
+}
+.quote-source .connection.error, #quote-retry { color: var(--warning); font-weight: 600; }
+#quote-retry { font-size: 12px; padding: 2px; text-decoration: underline; }
+.watch-column .stock-main { padding-block: 7px; font-variant-numeric: tabular-nums; }
+.watch-column .stock-price .stock-change { font-weight: 600; font-size: 12px; }
+.watch-column .stock-meta:has(.stock-warning:not(:empty)) { flex-wrap: wrap; gap: 2px 5px; }
+.plugin-workshop__tool-header { margin-bottom: 9px; min-height: 34px; padding-bottom: 4px; }
+.pro-market-workspace .pmw-instrument-line { align-items: center; flex-wrap: wrap; }
+.pro-market-workspace .pmw-instrument-line > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; min-width: 0; }
+.pro-market-workspace .pmw-instrument-line h2 { order: -1; margin: 0; overflow-wrap: anywhere; }
+.pro-market-workspace .pmw-symbol, .pro-market-workspace .pmw-presence,
+.pro-market-workspace .pmw-watch-row small, .pro-market-workspace .pmw-price-line small { font-size: 11px; }
+.pro-market-workspace .pmw-price-line { align-items: center; margin: 7px 0; }
+.pro-market-workspace .pmw-feed [data-field=time] { color: var(--pmw-ink); font-weight: 500; }
+.pro-market-workspace .pmw-watch-row .pmw-warning { color: var(--pmw-warn); font-weight: 600; }
+.pro-market-workspace .pmw-presence[data-tone=warning] { background: color-mix(in srgb, var(--pmw-warn) 12%, transparent); }
+.pro-market-workspace .pmw-watch-row span:last-child { font-weight: 600; }
+.pro-market-workspace .pmw-watch-row:focus-visible { outline: 2px solid var(--pmw-accent); }
+@media (max-width: 940px), (max-height: 690px) {
+  .page-header { min-height: 48px; margin-bottom: 8px; }
+  .plugin-workshop__tool-header { min-height: 30px; margin-bottom: 6px; }
+  .pro-market-workspace .pmw-quote { padding: 9px 12px; }
+  .hero-quote { padding-block: 10px 7px; }
+  .hero .quote-number { margin: 4px 0; }
+  .hero .market-quick-links { min-height: 30px; }
+}
+@media (max-width: 800px) {
+  .workspace { padding-inline: 10px; }
+  .dashboard-grid { gap: 8px; grid-template-columns: minmax(0, 1fr) 204px; }
+  .watch-column { --watch-inset: 3px; --watch-column-gap: 3px; padding-inline: 4px; }
+  .hero .pet-scene { padding-inline: 3px; }
+  .hero .quote-instrument { gap: 3px 5px; }
+  .hero .quote-number { gap: 3px 7px; }
+  .hero .quote-number > div { gap: 4px; font-size: 12px; }
+  .hero .session { order: 1; }
+  .sidebar { overflow-y: auto; scrollbar-width: thin; }
+}
+@media (max-width: 670px) {
+  .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+}

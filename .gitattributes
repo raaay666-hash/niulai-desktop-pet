@@ -123,3 +123,11 @@
 "main-modules/orderbook-plugin.cjs" -text
 "main-modules/orderbook-trial.cjs" -text
 "renderer-modules/orderbook-panel.css" -text
+"docs/third-party-number-flow.txt" -text
+"renderer-modules/desktop-plugins.css" -text
+"renderer-modules/plugin-workshop.css" -text
+"renderer-modules/pro-market-workspace.css" -text
+"renderer-modules/desktop-settings.css" -text
+"renderer-modules/watch.css" -text
+"main-modules/quote-stream.cjs" -text
+"main-modules/quote-poller.cjs" -text
