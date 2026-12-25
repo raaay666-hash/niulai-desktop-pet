@@ -15,9 +15,11 @@ const profile = await fs.mkdtemp(path.join(temp, 'niulai-orderbook-'));
 const output = process.env.NIULAI_QA_OUTPUT || profile;
 const report = path.join(output, 'orderbook-export.json');
 const executable = process.env.NIULAI_QA_EXECUTABLE;
-const manifest = executable
+const manifestOverride = process.env.NIULAI_QA_PLUGIN_MANIFEST;
+if (manifestOverride) assert.ok(path.isAbsolute(manifestOverride), 'Supply an absolute plugin manifest path');
+const manifest = manifestOverride || (executable
   ? path.resolve(path.dirname(executable), '..', 'niulai-orderbook.niulai-plugin.json')
-  : path.join(root, 'plugins/niulai-orderbook.niulai-plugin.json');
+  : path.join(root, 'plugins/niulai-orderbook.niulai-plugin.json'));
 const errors = [];
 let app;
 let page;
