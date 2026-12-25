@@ -177,6 +177,7 @@ async function checkDesktopChartControls(page, app) {
   assert.match(await date.textContent(), /2026-05-20/);
   pass('desktop drag pans history, crosshair keeps metric nodes and Escape clears only the selection');
 
+  const originalViewport = await page.evaluate(() => [innerWidth, innerHeight]);
   const original = await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows().find(item => !item.overlayKind);
     const previous = window.getSize();
@@ -217,6 +218,23 @@ async function checkDesktopChartControls(page, app) {
     await app.evaluate(({ BrowserWindow }, size) => {
       BrowserWindow.getAllWindows().find(item => !item.overlayKind).setSize(...size);
     }, original);
+    // Cocoa may still be applying a native resize after setSize() returns.
+    // Wait for the original renderer viewport and stable layout before testing
+    // that opening an overlay does not move the plot; keep the assertion strict.
+    await page.waitForFunction(size => Math.abs(innerWidth - size[0]) <= 1 && Math.abs(innerHeight - size[1]) <= 1, originalViewport);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      let last = '', stable = 0;
+      for (let frame = 0; frame < 60 && stable < 3; frame++) {
+        await new Promise(requestAnimationFrame);
+        const plot = document.querySelector('#market-chart .market-plot canvas');
+        const chart = document.querySelector('#market-chart');
+        const a = plot.getBoundingClientRect(), b = chart.getBoundingClientRect();
+        const key = [innerWidth,innerHeight,a.left-b.left,a.top-b.top,a.width,a.height].join('/');
+        stable = (key === last) ? stable + 1 : 0; last = key;
+      }
+      if (stable < 3) throw new Error('Chart layout did not stabilize after native resize');
+    });
   }
   pass('desktop compact layout keeps the plot dominant and all controls within the visible width at native DPI');
 }
